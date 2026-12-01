@@ -1,8 +1,8 @@
 // controlla che i pulsanti delle prese chiamino homeassistant.toggle
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const path = require('path');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage();
+  const b = await launch(); const p = await b.newPage();
   await p.goto('file://' + path.join(__dirname, 'test-page.html'));
   const r = await p.evaluate(async () => {
     const calls = []; const S_ = (s) => ({ state: s, attributes: {} });

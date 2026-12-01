@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.35.0
+### Novità
+- **Conferma per le prese** (`conferma_prese: true`, al primo livello): chiede conferma prima di accendere o spegnere. Disponibile anche nell'editor.
+### Modifiche
+- I pulsanti delle prese comandano solo `switch`, `light` e `input_boolean`; per le altre entità si apre il dettaglio.
+- La card si ridisegna solo quando cambia un'entità che usa (e al massimo dopo 60 secondi al primo evento successivo).
+- Riordino interno del codice e verifiche automatiche (`npm test`, GitHub Actions).
+### Correzioni
+- Quando la configurazione veniva riapplicata (per esempio nell'anteprima dell'editor) sparivano le linee dell'energia e alcuni elementi finivano fuori posto.
+
+*English* — New: `conferma_prese: true` asks for confirmation before switching the sockets. Changed: socket buttons only control `switch`, `light` and `input_boolean`; the card redraws only when an entity it uses changes; internal cleanup and automated tests. Fixed: energy lines disappearing and elements misplaced when the configuration was applied again (e.g. editor preview).
+
 ## v0.34.0
 ### Novità
 - **Livello dell'acqua di bollitore e puffer** (`acs_livello`, `puffer_livello`, sensori in %): l'acqua nel disegno sale e scende in base alla percentuale. Senza `acs_livello` il bollitore si riempie in base alla temperatura, come prima. Toccando il serbatoio si apre l'entità.

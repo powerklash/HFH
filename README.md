@@ -195,6 +195,7 @@ utenze:
 | `batteria_min`, `batteria_max` | percentuale a cui la batteria è rossa e a cui è verde (predefinito 0 e 100) |
 | `soglia_pdc`, `soglia_acs` | potenza in kW sopra cui la pompa o il ciclo acqua calda sono considerati accesi (predefinito 0,1) |
 | `acqua_portata_unita` | unità della portata se il sensore la dichiara male (`L/h`, `L/min`, `m³/h`…) |
+| `conferma_prese` | `true` chiede conferma prima di accendere o spegnere le prese di tettoia e ingresso. Il tocco comanda solo `switch`, `light` e `input_boolean`; per le altre entità apre il dettaglio |
 | `acs_litri`, `puffer_litri` | capacità in litri di bollitore e puffer: con l'entità livello (`acs_livello`, `puffer_livello`) compare la quantità in litri; senza, non compare |
 | `puffer` | `true` mostra il puffer anche senza autoclave |
 | `acqua_separata` | `true` mostra rete e stop come icone a sé, prima del contatore (predefinito: dentro il contatore) |
@@ -352,6 +353,7 @@ In the visual editor use **Aggiungi utenza elettrica** (add electrical load). Ke
 | `batteria_min`, `batteria_max` | charge (%) at which the battery is red and green (default 0 and 100) |
 | `soglia_pdc`, `soglia_acs` | kW above which the heat pump or the hot-water cycle count as running (default 0.1) |
 | `acqua_portata_unita` | flow unit when the sensor declares a wrong one (`L/h`, `L/min`, `m³/h`…) |
+| `conferma_prese` | `true` asks for confirmation before switching the canopy and entrance sockets. A tap only controls `switch`, `light` and `input_boolean`; for other entities it opens the details |
 | `acs_litri`, `puffer_litri` | capacity in litres of the boiler and the break tank: with the level entity (`acs_livello`, `puffer_livello`) the quantity in litres is shown; without it, it is not |
 | `puffer` | `true` shows the break tank even without a booster pump |
 | `acqua_separata` | `true` shows mains and shut-off valve as separate icons before the meter (default: inside the meter) |

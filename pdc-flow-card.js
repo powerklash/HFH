@@ -25,6 +25,7 @@
  *     cancello_stato (on/open = aperto), cancello_luce (on = accesa): cancello sotto la casa,
  *     tettoia_prese, ingresso_prese (switch delle prese): tettoia e ingresso sotto il cancello,
  *       il pulsante accende e spegne la presa,
+ *     (prese: solo switch, light o input_boolean; "conferma_prese: true" al primo livello chiede conferma),
  *     allarme (alarm_control_panel: scudo nel tetto della casa, icona e colore secondo lo stato),
  *     casa_temperatura (temperatura piccola nel tetto della casa, sopra lo scudo),
  *     locale_temperatura, locale_umidita (locale caldaia, tra pompa di calore e bollitore),
@@ -58,7 +59,7 @@
  *   soglia_energia: 0          # facoltativo: kW sopra cui rete e batteria si animano (0 = qualsiasi valore)
  */
 
-const PDC_VERSION = '0.34.0';
+const PDC_VERSION = '0.35.0';
 
 // Nomi predefiniti dei componenti (sezione "nomi:")
 const PDC_NOMI = {
@@ -107,36 +108,79 @@ const PDC_COLORI = [
   'autoclave', 'ricircolo', 'rubinetto', 'sentina',
 ];
 
-// Sezione energia (sopra l'impianto)
-const PDC_ENERGY_KEYS = ['fv_potenza', 'inverter_1_potenza', 'inverter_2_potenza', 'ups_batteria', 'sole', 'fv_previsione', 'meteo', 'batteria_livello', 'batteria_potenza', 'rete_potenza', 'rete_stato', 'casa_potenza', 'casa_temperatura', 'allarme', 'cancello_stato', 'cancello_luce', 'tettoia_prese', 'ingresso_prese'];
-
-const PDC_ENTITY_KEYS = [
-  ...PDC_ENERGY_KEYS,
-  'temperatura_esterna', 'pdc_potenza', 'riscaldamento', 'raffrescamento', 'acs_potenza', 'acs_attiva',
-  'pdc_mandata', 'pdc_ritorno', 'acs_temperatura', 'accumulo_temperatura', 'accumulo_ingresso',
-  'circolatore', 'pavimento_mandata', 'pavimento_ritorno', 'acqua_valvola', 'acqua_portata',
-  'acqua_totale', 'acqua_oggi', 'ricircolo', 'autoclave_velocita', 'autoclave_pressione',
-  'autoclave_portata', 'autoclave_stato', 'autoclave_comando', 'acs_setpoint', 'accumulo_setpoint',
-  'acs_livello', 'puffer_livello',
-  'sentina_potenza', 'sentina_energia', 'sentina_stato', 'locale_temperatura', 'locale_umidita',
-];
+// UNA riga per entità, nell’ordine in cui l’editor le scrive nello YAML (energia, impianto, acqua).
+// energia: sta nella parte energia; demo: [dominio, stato, unità] per l’esempio;
+// sel e label: selettore ed etichetta nell’editor. Poi va aggiunta solo al suo gruppo (PDC_GROUPS) e al README.
+const PDC_SENSOR = { entity: { domain: 'sensor' } };
+const PDC_ANY = { entity: {} };
+// Domini che il pulsante di una presa può accendere e spegnere
+const PDC_TOGGLE_DOMAINS = ['switch', 'light', 'input_boolean'];
+const PDC_CAMPI = {
+  temperatura_esterna: { demo: ['sensor', 6.5, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  fv_potenza: { energia: true, demo: ['sensor', 3.2, 'kW'], sel: PDC_SENSOR, label: 'Potenza prodotta (totale)' },
+  inverter_1_potenza: { energia: true, demo: ['sensor', 1.3, 'kW'], sel: PDC_SENSOR, label: 'Inverter 1: potenza' },
+  inverter_2_potenza: { energia: true, demo: ['sensor', 1.9, 'kW'], sel: PDC_SENSOR, label: 'Inverter 2: potenza' },
+  ups_batteria: { energia: true, demo: ['sensor', 100, '%'], sel: PDC_SENSOR, label: 'UPS degli inverter: carica batteria (%, rosso lampeggiante sotto il 100%)' },
+  sole: { energia: true, sel: { entity: { domain: 'sun' } }, label: 'Sole (alba e tramonto)' },
+  fv_previsione: { energia: true, sel: PDC_SENSOR, label: 'Previsione di produzione adesso' },
+  meteo: { energia: true, sel: { entity: { domain: 'weather' } }, label: 'Meteo (pioggia o neve sotto la nuvola)' },
+  batteria_livello: { energia: true, demo: ['sensor', 78, '%'], sel: PDC_SENSOR, label: 'Livello di carica (%)' },
+  batteria_potenza: { energia: true, demo: ['sensor', -0.6, 'kW'], sel: PDC_SENSOR, label: 'Potenza (positiva = in scarica)' },
+  rete_potenza: { energia: true, demo: ['sensor', 0.02, 'kW'], sel: PDC_SENSOR, label: 'Potenza (positiva = prelievo dalla rete)' },
+  rete_stato: { energia: true, demo: ['binary_sensor', 'on'], sel: PDC_ANY, label: 'Stato della rete (on = collegata)' },
+  casa_potenza: { energia: true, demo: ['sensor', 2.62, 'kW'], sel: PDC_SENSOR, label: 'Consumo della casa' },
+  casa_temperatura: { energia: true, demo: ['sensor', 21.5, '°C'], sel: PDC_SENSOR, label: 'Temperatura della casa (piccola, nel tetto sopra lo scudo)' },
+  allarme: { energia: true, demo: ['alarm_control_panel', 'armed_home'], sel: { entity: { domain: 'alarm_control_panel' } }, label: 'Allarme (scudo nel tetto della casa)' },
+  cancello_stato: { energia: true, demo: ['binary_sensor', 'off'], sel: PDC_ANY, label: 'Cancello aperto/chiuso (on o open = aperto)' },
+  cancello_luce: { energia: true, demo: ['switch', 'on'], sel: PDC_ANY, label: 'Luce del cancello (on = accesa)' },
+  tettoia_prese: { energia: true, demo: ['switch', 'on'], sel: { entity: { domain: PDC_TOGGLE_DOMAINS } }, label: 'Presa tettoia (pulsante: accende/spegne)' },
+  ingresso_prese: { energia: true, demo: ['switch', 'off'], sel: { entity: { domain: PDC_TOGGLE_DOMAINS } }, label: 'Presa ingresso (pulsante: accende/spegne)' },
+  locale_temperatura: { demo: ['sensor', 19.5, '°C'], sel: PDC_SENSOR, label: 'Temperatura del locale' },
+  locale_umidita: { demo: ['sensor', 55, '%'], sel: PDC_SENSOR, label: 'Umidità del locale' },
+  pdc_potenza: { demo: ['sensor', 1.8, 'kW'], sel: { entity: { domain: 'sensor', multiple: true } }, label: 'Potenza (uno o più sensori, vengono sommati)' },
+  riscaldamento: { demo: ['binary_sensor', 'on'], sel: PDC_ANY, label: 'Modalità riscaldamento' },
+  raffrescamento: { demo: ['binary_sensor', 'off'], sel: PDC_ANY, label: 'Modalità raffrescamento' },
+  acs_potenza: { demo: ['sensor', 0, 'kW'], sel: PDC_SENSOR, label: 'Potenza ciclo ACS (tank)' },
+  acs_attiva: { sel: PDC_ANY, label: 'Oppure: ciclo ACS attivo (on/off)' },
+  pdc_mandata: { demo: ['sensor', 36.5, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  pdc_ritorno: { demo: ['sensor', 31.2, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  acs_temperatura: { demo: ['sensor', 49.5, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  acs_setpoint: { demo: ['sensor', 52, '°C'], sel: { entity: { domain: ['climate', 'water_heater', 'sensor', 'number', 'input_number'] } }, label: 'Setpoint (numero piccolo nel serbatoio)' },
+  accumulo_temperatura: { demo: ['sensor', 34, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  accumulo_setpoint: { demo: ['sensor', 35, '°C'], sel: { entity: { domain: ['climate', 'water_heater', 'sensor', 'number', 'input_number'] } }, label: 'Setpoint (numero piccolo nel serbatoio)' },
+  accumulo_ingresso: { demo: ['sensor', 35.8, '°C'], sel: PDC_SENSOR, label: 'Sensore temperatura' },
+  circolatore: { demo: ['binary_sensor', 'on'], sel: PDC_ANY, label: 'Stato circolatore' },
+  pavimento_mandata: { demo: ['sensor', 33.5, '°C'], sel: PDC_SENSOR, label: 'Temperatura mandata' },
+  pavimento_ritorno: { demo: ['sensor', 29, '°C'], sel: PDC_SENSOR, label: 'Temperatura ritorno' },
+  acs_livello: { demo: ['sensor', 70, '%'], sel: PDC_SENSOR, label: 'Livello acqua in % (il disegno sale e scende)' },
+  puffer_livello: { demo: ['sensor', 65, '%'], sel: PDC_SENSOR, label: 'Livello acqua del puffer in % (il disegno sale e scende)' },
+  acqua_valvola: { demo: ['switch', 'on'], sel: PDC_ANY, label: 'Valvola (on = aperta)' },
+  acqua_stop: { soloYaml: true },
+  acqua_portata: { demo: ['sensor', 8.4, 'L/min'], sel: PDC_SENSOR, label: 'Portata' },
+  acqua_totale: { demo: ['sensor', 412.37, 'm³'], sel: PDC_SENSOR, label: 'Contatore totale (m³ dentro il contatore; calcola anche i litri di oggi)' },
+  acqua_oggi: { demo: ['sensor', 186, 'L'], sel: PDC_SENSOR, label: 'Oppure: litri di oggi' },
+  autoclave_velocita: { demo: ['sensor', 3780, 'rpm'], sel: PDC_SENSOR, label: 'Velocità (giri/min)' },
+  autoclave_pressione: { demo: ['sensor', 2.9, 'bar'], sel: PDC_SENSOR, label: 'Pressione' },
+  autoclave_portata: { demo: ['sensor', 7.9, 'L/min'], sel: PDC_SENSOR, label: 'Portata' },
+  autoclave_stato: { demo: ['sensor', 'In funzione'], sel: PDC_SENSOR, label: 'Stato' },
+  autoclave_comando: { sel: { entity: { domain: ['select', 'switch', 'input_boolean'] } }, label: 'Blocco autoclave (si apre toccando l\'autoclave)' },
+  ricircolo: { demo: ['switch', 'on'], sel: PDC_ANY, label: 'Pompa ricircolo' },
+  sentina_potenza: { demo: ['sensor', 0, 'W'], sel: PDC_SENSOR, label: 'Potenza (accesa quando assorbe)' },
+  sentina_energia: { demo: ['sensor', 0.42, 'kWh'], sel: PDC_SENSOR, label: 'Energia consumata' },
+  sentina_stato: { sel: PDC_ANY, label: 'Alimentazione (off = spenta)' },
+};
+const PDC_ENTITY_ORDER = Object.keys(PDC_CAMPI);
+// soloYaml: chiave accettata e ordinata, ma senza campo nell’editor
+const PDC_ENTITY_KEYS = PDC_ENTITY_ORDER.filter((k) => !PDC_CAMPI[k].soloYaml);
+const PDC_ENERGY_KEYS = PDC_ENTITY_KEYS.filter((k) => PDC_CAMPI[k].energia);
+// i campi dell'editor che non sono entità si aggiungono a questi (più sotto)
+const pdcDaCampi = (nome) => Object.fromEntries(PDC_ENTITY_KEYS.filter((k) => PDC_CAMPI[k][nome]).map((k) => [k, PDC_CAMPI[k][nome]]));
 const PDC_MAIN_KEYS = PDC_ENTITY_KEYS.filter((k) => !PDC_ENERGY_KEYS.includes(k));
 
-// Ordine delle chiavi nello YAML scritto dall'editor: energia, pompa di calore e impianto, acqua sanitaria
-const PDC_ENTITY_ORDER = [
-  'temperatura_esterna', 'fv_potenza', 'inverter_1_potenza', 'inverter_2_potenza', 'ups_batteria', 'sole', 'fv_previsione', 'meteo', 'batteria_livello', 'batteria_potenza',
-  'rete_potenza', 'rete_stato', 'casa_potenza', 'casa_temperatura', 'allarme', 'cancello_stato', 'cancello_luce', 'tettoia_prese', 'ingresso_prese',
-  'locale_temperatura', 'locale_umidita', 'pdc_potenza', 'riscaldamento', 'raffrescamento', 'acs_potenza', 'acs_attiva',
-  'pdc_mandata', 'pdc_ritorno', 'acs_temperatura', 'acs_setpoint', 'accumulo_temperatura', 'accumulo_setpoint',
-  'accumulo_ingresso', 'circolatore', 'pavimento_mandata', 'pavimento_ritorno',
-  'acs_livello', 'puffer_livello', 'acqua_valvola', 'acqua_stop', 'acqua_portata', 'acqua_totale', 'acqua_oggi',
-  'autoclave_velocita', 'autoclave_pressione', 'autoclave_portata', 'autoclave_stato', 'autoclave_comando', 'ricircolo',
-  'sentina_potenza', 'sentina_energia', 'sentina_stato',
-];
 const PDC_CONFIG_ORDER = [
   'type', 'title', 'animazioni_sempre', 'demo', 'entities', 'utenze',
   'fv_compatto', 'alba_tramonto', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max',
-  'acs_litri', 'puffer_litri', 'soglia_pdc', 'soglia_acs', 'temperature',
+  'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'temperature',
   'acqua_portata_unita', 'acqua_separata', 'puffer',
   'nomi', 'colori',
 ];
@@ -149,54 +193,10 @@ function pdcOrderConfig(cfg) {
 
 // Esempio con dati finti ("demo: true" senza entità): anteprima nella scelta delle card
 const PDC_DEMO = {
-  fv_potenza: ['sensor', 3.2, 'kW'],
-  inverter_1_potenza: ['sensor', 1.3, 'kW'],
-  inverter_2_potenza: ['sensor', 1.9, 'kW'],
-  ups_batteria: ['sensor', 100, '%'],
-  batteria_livello: ['sensor', 78, '%'],
-  batteria_potenza: ['sensor', -0.6, 'kW'],
-  rete_potenza: ['sensor', 0.02, 'kW'],
-  casa_potenza: ['sensor', 2.62, 'kW'],
-  casa_temperatura: ['sensor', 21.5, '°C'],
-  allarme: ['alarm_control_panel', 'armed_home'],
-  cancello_stato: ['binary_sensor', 'off'],
-  cancello_luce: ['switch', 'on'],
-  tettoia_prese: ['switch', 'on'],
-  ingresso_prese: ['switch', 'off'],
-  rete_stato: ['binary_sensor', 'on'],
+  ...pdcDaCampi('demo'),
   u_pdc: ['sensor', 1.8, 'kW'],
   u_autoclave: ['sensor', 450, 'W'],
   u_lavatrice: ['sensor', 0.12, 'kW'],
-  temperatura_esterna: ['sensor', 6.5, '°C'],
-  locale_temperatura: ['sensor', 19.5, '°C'],
-  locale_umidita: ['sensor', 55, '%'],
-  pdc_potenza: ['sensor', 1.8, 'kW'],
-  riscaldamento: ['binary_sensor', 'on'],
-  raffrescamento: ['binary_sensor', 'off'],
-  acs_potenza: ['sensor', 0, 'kW'],
-  pdc_mandata: ['sensor', 36.5, '°C'],
-  pdc_ritorno: ['sensor', 31.2, '°C'],
-  acs_temperatura: ['sensor', 49.5, '°C'],
-  acs_setpoint: ['sensor', 52, '°C'],
-  acs_livello: ['sensor', 70, '%'],
-  puffer_livello: ['sensor', 65, '%'],
-  accumulo_temperatura: ['sensor', 34, '°C'],
-  accumulo_ingresso: ['sensor', 35.8, '°C'],
-  accumulo_setpoint: ['sensor', 35, '°C'],
-  circolatore: ['binary_sensor', 'on'],
-  pavimento_mandata: ['sensor', 33.5, '°C'],
-  pavimento_ritorno: ['sensor', 29, '°C'],
-  acqua_valvola: ['switch', 'on'],
-  acqua_portata: ['sensor', 8.4, 'L/min'],
-  acqua_oggi: ['sensor', 186, 'L'],
-  acqua_totale: ['sensor', 412.37, 'm³'],
-  ricircolo: ['switch', 'on'],
-  autoclave_velocita: ['sensor', 3780, 'rpm'],
-  autoclave_pressione: ['sensor', 2.9, 'bar'],
-  autoclave_portata: ['sensor', 7.9, 'L/min'],
-  autoclave_stato: ['sensor', 'In funzione'],
-  sentina_potenza: ['sensor', 0, 'W'],
-  sentina_energia: ['sensor', 0.42, 'kWh'],
 };
 const PDC_DEMO_ENT = {};
 const PDC_DEMO_STATES = {};
@@ -942,6 +942,8 @@ class PdcFlowCard extends HTMLElement {
       this._config.entities.rete_stato = this._config.entities.gateway_stato_rete;
     }
     this._utenze = pdcUtenze(this._config);
+    const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), 'sun.sun');
+    this._watch = [...new Set(ids.filter(Boolean))];
     this._built = false;
     if (this._rawHass) this.hass = this._rawHass;
   }
@@ -950,6 +952,13 @@ class PdcFlowCard extends HTMLElement {
     this._rawHass = hass;
     this._hass = this._demo ? { ...hass, states: PDC_DEMO_STATES } : hass;
     this._render();
+  }
+
+  // Home Assistant chiama "set hass" a ogni cambio di qualsiasi entità: si ridisegna solo se è cambiato
+  // qualcosa che la card usa (gli oggetti di stato vengono sostituiti, non modificati)
+  _signature() {
+    const h = this._hass;
+    return [h.locale, h.language, h.config && h.config.time_zone, h.themes, ...this._watch.map((id) => h.states[id])];
   }
 
   getCardSize() {
@@ -968,7 +977,14 @@ class PdcFlowCard extends HTMLElement {
   _render() {
     if (!this._config || !this._hass) return;
     if (!this._built) this._build();
+    const sig = this._signature();
+    const now = Date.now();
+    // almeno una volta al minuto comunque: sentina, notte e litri di oggi dipendono anche dall'ora
+    const same = this._seen && now - this._seenAt < 60000 && sig.length === this._seen.length && sig.every((v, i) => v === this._seen[i]);
+    if (same) return;
     this._update();
+    this._seen = sig;
+    this._seenAt = now;
   }
 
   _build() {
@@ -980,9 +996,11 @@ class PdcFlowCard extends HTMLElement {
     this._els = {};
     this.shadowRoot.querySelectorAll('[id]').forEach((el) => (this._els[el.id] = el));
     this._svg = this.shadowRoot.querySelector('svg');
-    this._eH = null;
+    // Il disegno è nuovo: vanno azzerate tutte le memorie di ciò che era già stato applicato a quello vecchio
+    this._eH = this._vbH = this._mUp = this._wUp = this._wHdr = undefined;
+    this._layKey = this._merge = this._ws = this._r2b = undefined;
+    this._extHdr = this._extW = this._alarmIcon = this._seen = undefined;
     this._svg.addEventListener('click', (ev) => this._click(ev));
-    this._vbH = null;
     this._applyNames();
     this._built = true;
   }
@@ -1050,8 +1068,7 @@ class PdcFlowCard extends HTMLElement {
     // pulsanti delle prese: accendono e spengono direttamente
     const tg = path.find((n) => n.getAttribute && n.getAttribute('data-toggle'));
     if (tg) {
-      const tid = this._ids(tg.getAttribute('data-toggle'))[0];
-      if (tid && this._hass && typeof this._hass.callService === 'function') this._hass.callService('homeassistant', 'toggle', { entity_id: tid });
+      this._toggle(this._ids(tg.getAttribute('data-toggle'))[0]);
       return;
     }
     const node = path.find((n) => n.getAttribute && (n.getAttribute('data-key') || n.getAttribute('data-entity')));
@@ -1061,7 +1078,27 @@ class PdcFlowCard extends HTMLElement {
       const key = node.getAttribute('data-key').split('|').find((k) => this._ids(k).length);
       id = key ? this._ids(key)[0] : null;
     }
+    if (id) this._moreInfo(id);
+  }
+
+  // Un tocco comanda solo interruttori e luci; per le altre entità si apre il dettaglio
+  _toggle(id) {
     if (!id) return;
+    if (!PDC_TOGGLE_DOMAINS.includes(String(id).split('.')[0])) {
+      this._moreInfo(id);
+      return;
+    }
+    if (!this._hass || typeof this._hass.callService !== 'function') return;
+    if (this._config.conferma_prese) {
+      const st = this._hass.states[id];
+      const name = (st && st.attributes && st.attributes.friendly_name) || id;
+      const verb = st && st.state === 'on' ? 'Spegnere' : 'Accendere';
+      if (!window.confirm(`${verb} ${name}?`)) return;
+    }
+    this._hass.callService('homeassistant', 'toggle', { entity_id: id });
+  }
+
+  _moreInfo(id) {
     const e = new Event('hass-more-info', { bubbles: true, composed: true });
     e.detail = { entityId: id };
     this.dispatchEvent(e);
@@ -1322,6 +1359,15 @@ class PdcFlowCard extends HTMLElement {
 
   // ---------- aggiornamento ----------
   _update() {
+    // ogni parte riceve in "x" ciò che le serve dalle precedenti
+    const x = this._updateLayout();
+    this._updateEnergy(x);
+    this._updateHeating(x);
+    this._updateWater(x);
+  }
+
+  // Componenti presenti, valori comuni, colori e visibilità
+  _updateLayout() {
     const c = this._config;
     const colori = c.colori && typeof c.colori === 'object' ? c.colori : {};
     const col = (k, fallback) => pdcCustomColor(colori[k]) || fallback;
@@ -1516,6 +1562,17 @@ class PdcFlowCard extends HTMLElement {
     }
     // acqua: una riga (fino a 481) oppure due con la sentina (fino a 534)
     const hm = !ANY ? 190 : WATER ? (SENT ? 498 : 446) - wUp - wHdr : FTEMPS ? 318 : 294;
+
+    return {
+      c, colori, col, f1, f0, f2, fT, has, PDC, BOIL, ACCU, METER, SENT, INV1, INV2, FV, BATT, GRID, HOME, EN, MAIN, tExt, pKw,
+      tMand, tRit, tAcs, tAccu, tAccuIn, tFm, tFr, heat, cool, acs, running, pumpOn, recOn, lpm, stopState, meterFlow, acRpm, acBar,
+      acRun, outFlow, outLpm, COLD, tc, colora, cMand, cRit, cAcs, cAccu, cAccuIn, floorCol, cFm, cFr, fixed, paint, hm,
+    };
+  }
+
+  // Sezione energia e altezze del disegno
+  _updateEnergy(x) {
+    const { c, colori, col, f1, f0, has, INV1, INV2, FV, BATT, GRID, HOME, EN, MAIN, fixed, paint, hm } = x;
 
     // ---- Energia ----
     // Velocità dei pallini: più potenza = più veloci (da 3,2 s a 0,3 s per tratto)
@@ -1865,6 +1922,14 @@ class PdcFlowCard extends HTMLElement {
       this._vbH = h;
       this._mUp = mUp;
     }
+  }
+
+  // Pompa di calore, locale, serbatoi dell’impianto e pavimento
+  _updateHeating(x) {
+    const {
+      c, col, f1, f0, fT, has, PDC, BOIL, ACCU, tExt, pKw, tMand, tRit, tAcs, tAccu, tAccuIn, tFm, tFr, heat, cool, acs, running,
+      pumpOn, tc, colora, cMand, cRit, cAcs, cAccu, cAccuIn, floorCol, cFm, cFr, fixed, paint,
+    } = x;
 
     // ---- Pompa di calore ----
     let mode, modeCol;
@@ -1964,6 +2029,14 @@ class PdcFlowCard extends HTMLElement {
     this._flow('fr', pumpOn, cFr, 1.8);
     this._text('t-fm', fT(tFm), floorCol || tc('pavimento', tFm));
     this._text('t-fr', fT(tFr), floorCol || tc('pavimento', tFr));
+  }
+
+  // Acqua sanitaria
+  _updateWater(x) {
+    const {
+      c, col, f1, f0, f2, has, METER, SENT, recOn, lpm, stopState, meterFlow, acRpm, acBar, acRun, outFlow, outLpm, COLD, cAcs,
+      fixed,
+    } = x;
 
     // ---- Acqua sanitaria ----
     const durM = meterFlow ? Math.max(0.5, 3.2 / (1 + lpm / 5)) : 2;
@@ -2104,64 +2177,24 @@ class PdcFlowCard extends HTMLElement {
 // ===================== EDITOR VISUALE =====================
 // Un gruppo per componente: entità, nome e colore insieme.
 
-const PDC_SENSOR = { entity: { domain: 'sensor' } };
-const PDC_ANY = { entity: {} };
 
 const PDC_FIELD_SELECTORS = {
+  ...pdcDaCampi('sel'),
   title: { text: {} },
   animazioni_sempre: { boolean: {} },
-  fv_potenza: PDC_SENSOR,
-  inverter_1_potenza: PDC_SENSOR,
-  inverter_2_potenza: PDC_SENSOR,
   fv_compatto: { boolean: {} },
   alba_tramonto: { boolean: {} },
-  sole: { entity: { domain: 'sun' } },
-  fv_previsione: PDC_SENSOR,
-  meteo: { entity: { domain: 'weather' } },
-  batteria_livello: PDC_SENSOR,
-  batteria_potenza: PDC_SENSOR,
   batteria_inverti: { boolean: {} },
   batteria_colora: { boolean: {} },
   acs_litri: { number: { min: 0, max: 5000, step: 1, mode: 'box', unit_of_measurement: 'L' } },
   puffer_litri: { number: { min: 0, max: 5000, step: 1, mode: 'box', unit_of_measurement: 'L' } },
   batteria_min: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } },
   batteria_max: { number: { min: 0, max: 100, step: 1, mode: 'box', unit_of_measurement: '%' } },
-  rete_potenza: PDC_SENSOR,
   rete_inverti: { boolean: {} },
-  casa_potenza: PDC_SENSOR,
-  casa_temperatura: PDC_SENSOR,
-  allarme: { entity: { domain: 'alarm_control_panel' } },
-  cancello_stato: PDC_ANY,
-  cancello_luce: PDC_ANY,
-  ups_batteria: PDC_SENSOR,
-  tettoia_prese: PDC_ANY,
-  ingresso_prese: PDC_ANY,
-  rete_stato: PDC_ANY,
+  conferma_prese: { boolean: {} },
   soglia_energia: { number: { min: 0, max: 2, step: 0.01, mode: 'box', unit_of_measurement: 'kW' } },
-  temperatura_esterna: PDC_SENSOR,
-  locale_temperatura: PDC_SENSOR,
-  locale_umidita: PDC_SENSOR,
-  pdc_potenza: { entity: { domain: 'sensor', multiple: true } },
-  riscaldamento: PDC_ANY,
-  raffrescamento: PDC_ANY,
   soglia_pdc: { number: { min: 0, max: 2, step: 0.05, mode: 'box', unit_of_measurement: 'kW' } },
-  acs_potenza: PDC_SENSOR,
-  acs_attiva: PDC_ANY,
   soglia_acs: { number: { min: 0, max: 2, step: 0.05, mode: 'box', unit_of_measurement: 'kW' } },
-  pdc_mandata: PDC_SENSOR,
-  pdc_ritorno: PDC_SENSOR,
-  acs_temperatura: PDC_SENSOR,
-  accumulo_temperatura: PDC_SENSOR,
-  accumulo_ingresso: PDC_SENSOR,
-  circolatore: PDC_ANY,
-  pavimento_mandata: PDC_SENSOR,
-  pavimento_ritorno: PDC_SENSOR,
-  acs_livello: PDC_SENSOR,
-  puffer_livello: PDC_SENSOR,
-  acs_setpoint: { entity: { domain: ['climate', 'water_heater', 'sensor', 'number', 'input_number'] } },
-  accumulo_setpoint: { entity: { domain: ['climate', 'water_heater', 'sensor', 'number', 'input_number'] } },
-  acqua_valvola: PDC_ANY,
-  acqua_portata: PDC_SENSOR,
   acqua_portata_unita: {
     select: {
       mode: 'dropdown',
@@ -2174,19 +2207,8 @@ const PDC_FIELD_SELECTORS = {
       ],
     },
   },
-  acqua_totale: PDC_SENSOR,
-  acqua_oggi: PDC_SENSOR,
   puffer: { boolean: {} },
   acqua_separata: { boolean: {} },
-  autoclave_velocita: PDC_SENSOR,
-  autoclave_pressione: PDC_SENSOR,
-  autoclave_portata: PDC_SENSOR,
-  autoclave_stato: PDC_SENSOR,
-  autoclave_comando: { entity: { domain: ['select', 'switch', 'input_boolean'] } },
-  ricircolo: PDC_ANY,
-  sentina_potenza: PDC_SENSOR,
-  sentina_energia: PDC_SENSOR,
-  sentina_stato: PDC_ANY,
 };
 
 // [chiave, titolo, icona, campi]; "nome_x" e "colore_x" si riferiscono alle sezioni nomi/colori
@@ -2196,7 +2218,7 @@ const PDC_GROUPS = [
   ['rete_elettrica', 'Rete elettrica', 'mdi:transmission-tower', ['rete_potenza', 'rete_inverti', 'rete_stato', 'nome_rete_elettrica', 'colore_rete_elettrica']],
   ['casa', 'Casa', 'mdi:home-lightning-bolt', ['casa_potenza', 'casa_temperatura', 'allarme', 'nome_casa', 'colore_casa']],
   ['cancello', 'Cancello (sotto la casa)', 'mdi:gate', ['cancello_stato', 'cancello_luce', 'nome_cancello', 'colore_cancello']],
-  ['prese', 'Prese tettoia e ingresso', 'mdi:power-socket-eu', ['tettoia_prese', 'ingresso_prese', 'nome_tettoia', 'nome_ingresso', 'colore_prese']],
+  ['prese', 'Prese tettoia e ingresso', 'mdi:power-socket-eu', ['tettoia_prese', 'ingresso_prese', 'conferma_prese', 'nome_tettoia', 'nome_ingresso', 'colore_prese']],
   ['esterno', 'Temperatura esterna', 'mdi:thermometer', ['temperatura_esterna', 'nome_esterno', 'colore_esterno', 'tcolora_esterno', 'tmin_esterno', 'tmax_esterno']],
   ['locale', 'Locale caldaia', 'mdi:home-thermometer', ['locale_temperatura', 'locale_umidita', 'nome_locale', 'colore_locale', 'tcolora_locale', 'tmin_locale', 'tmax_locale']],
   ['pompa_di_calore', 'Pompa di calore', 'mdi:heat-pump', ['pdc_potenza', 'riscaldamento', 'raffrescamento', 'soglia_pdc', 'nome_pompa_di_calore', 'colore_pompa_di_calore']],
@@ -2218,7 +2240,7 @@ const PDC_GROUPS = [
   ['sentina', 'Pompa sentina', 'mdi:water-pump', ['sentina_potenza', 'sentina_energia', 'sentina_stato', 'nome_sentina', 'colore_sentina']],
 ];
 
-const PDC_OPT_KEYS = ['title', 'animazioni_sempre', 'acqua_portata_unita', 'puffer', 'acs_litri', 'puffer_litri', 'soglia_pdc', 'soglia_acs', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max', 'fv_compatto', 'alba_tramonto', 'acqua_separata'];
+const PDC_OPT_KEYS = ['title', 'animazioni_sempre', 'acqua_portata_unita', 'puffer', 'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max', 'fv_compatto', 'alba_tramonto', 'acqua_separata'];
 
 const PDC_TNUM = { number: { min: -30, max: 100, step: 1, mode: 'box', unit_of_measurement: '°C' } };
 
@@ -2287,12 +2309,9 @@ function pdcEditorSchema(config) {
 }
 
 const PDC_LABELS = {
+  ...pdcDaCampi('label'),
   title: 'Titolo della card',
   animazioni_sempre: 'Animazioni anche con "riduci animazioni" attivo sul telefono',
-  fv_potenza: 'Potenza prodotta (totale)',
-  inverter_1_potenza: 'Inverter 1: potenza',
-  inverter_2_potenza: 'Inverter 2: potenza',
-  ups_batteria: 'UPS degli inverter: carica batteria (%, rosso lampeggiante sotto il 100%)',
   colore_ups: 'Colore UPS carico',
   nome_fotovoltaico: 'Nome pannelli',
   nome_inverter_1: 'Nome inverter 1',
@@ -2302,76 +2321,30 @@ const PDC_LABELS = {
   alba_tramonto: 'Ora di alba (a sinistra) e tramonto (a destra) dei pannelli',
   nome_alba: 'Scritta prima dell’ora di alba',
   nome_tramonto: 'Scritta prima dell’ora di tramonto',
-  sole: 'Sole (alba e tramonto)',
-  fv_previsione: 'Previsione di produzione adesso',
-  meteo: 'Meteo (pioggia o neve sotto la nuvola)',
-  sentina_potenza: 'Potenza (accesa quando assorbe)',
-  sentina_energia: 'Energia consumata',
-  sentina_stato: 'Alimentazione (off = spenta)',
   colore_sentina: 'Colore pompa e linea',
-  batteria_livello: 'Livello di carica (%)',
-  batteria_potenza: 'Potenza (positiva = in scarica)',
   batteria_inverti: 'Segno invertito (positiva = in carica)',
   batteria_colora: 'Colore secondo la carica (rosso scarica → verde carica)',
   acs_litri: 'Capacità del bollitore in litri',
   puffer_litri: 'Capacità del puffer in litri',
   batteria_min: 'Rosso fino a',
   batteria_max: 'Verde da',
-  rete_potenza: 'Potenza (positiva = prelievo dalla rete)',
   rete_inverti: 'Segno invertito (positiva = immissione)',
-  rete_stato: 'Stato della rete (on = collegata)',
   soglia_energia: 'Rete e batteria animate sopra (0 = sempre)',
-  casa_potenza: 'Consumo della casa',
-  casa_temperatura: 'Temperatura della casa (piccola, nel tetto sopra lo scudo)',
-  allarme: 'Allarme (scudo nel tetto della casa)',
-  cancello_stato: 'Cancello aperto/chiuso (on o open = aperto)',
-  cancello_luce: 'Luce del cancello (on = accesa)',
-  tettoia_prese: 'Presa tettoia (pulsante: accende/spegne)',
-  ingresso_prese: 'Presa ingresso (pulsante: accende/spegne)',
   colore_prese: 'Colore pulsanti accesi',
+  conferma_prese: 'Chiedi conferma prima di accendere o spegnere',
   nome_sezione_energia: 'Nome della sezione',
   colore_rete_elettrica: 'Colore icona e linea',
   colore_fotovoltaico: 'Colore icona e linea',
   colore_batteria: 'Colore batteria e linea',
   colore_casa: 'Colore icona e linea',
-  temperatura_esterna: 'Sensore temperatura',
-  locale_temperatura: 'Temperatura del locale',
-  locale_umidita: 'Umidità del locale',
-  pdc_potenza: 'Potenza (uno o più sensori, vengono sommati)',
-  riscaldamento: 'Modalità riscaldamento',
-  raffrescamento: 'Modalità raffrescamento',
   soglia_pdc: 'Accesa sopra',
-  acs_potenza: 'Potenza ciclo ACS (tank)',
-  acs_attiva: 'Oppure: ciclo ACS attivo (on/off)',
   soglia_acs: 'Ciclo ACS sopra',
-  pdc_mandata: 'Sensore temperatura',
-  pdc_ritorno: 'Sensore temperatura',
-  acs_temperatura: 'Sensore temperatura',
-  accumulo_temperatura: 'Sensore temperatura',
-  accumulo_ingresso: 'Sensore temperatura',
-  circolatore: 'Stato circolatore',
-  pavimento_mandata: 'Temperatura mandata',
-  pavimento_ritorno: 'Temperatura ritorno',
-  acqua_valvola: 'Valvola (on = aperta)',
-  acqua_portata: 'Portata',
   acqua_portata_unita: 'Unità della portata',
-  acqua_totale: 'Contatore totale (m³ dentro il contatore; calcola anche i litri di oggi)',
-  acqua_oggi: 'Oppure: litri di oggi',
   puffer: 'Mostra anche senza autoclave',
   acqua_separata: 'Rete e stop come icone separate (non dentro il contatore)',
-  autoclave_velocita: 'Velocità (giri/min)',
-  autoclave_pressione: 'Pressione',
-  autoclave_portata: 'Portata',
-  autoclave_stato: 'Stato',
-  autoclave_comando: "Blocco autoclave (si apre toccando l'autoclave)",
-  ricircolo: 'Pompa ricircolo',
   nome_sezione_impianto: 'Nome della sezione',
   nome_sezione_acqua: 'Nome della sezione',
   nome_setpoint: 'Scritta prima del setpoint',
-  acs_livello: 'Livello acqua in % (il disegno sale e scende)',
-  puffer_livello: 'Livello acqua del puffer in % (il disegno sale e scende)',
-  acs_setpoint: 'Setpoint (numero piccolo nel serbatoio)',
-  accumulo_setpoint: 'Setpoint (numero piccolo nel serbatoio)',
   colore_acqua_fredda: 'Colore delle linee acqua',
   colore_mandata: 'Colore linea',
   colore_ritorno: 'Colore linea',
@@ -2551,6 +2524,7 @@ class PdcFlowCardEditor extends HTMLElement {
     }
     if (cfg.acqua_portata_unita === 'auto') delete cfg.acqua_portata_unita;
     if (!cfg.puffer) delete cfg.puffer;
+    if (!cfg.conferma_prese) delete cfg.conferma_prese;
     if (!cfg.acqua_separata) delete cfg.acqua_separata;
     if (!cfg.animazioni_sempre) delete cfg.animazioni_sempre;
     if (!cfg.batteria_inverti) delete cfg.batteria_inverti;

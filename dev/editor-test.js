@@ -1,9 +1,9 @@
 // mostra l'albero dei campi dell'editor visuale e prova toForm/fromForm (ha-form finto)
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const path = require('path');
 const FILE = path.join(__dirname, '..', 'pdc-flow-card.js');
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   const p = await b.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.setContent(`<script>customElements.define('ha-card', class extends HTMLElement {}); customElements.define('ha-form', class extends HTMLElement {});</script>`);
@@ -26,5 +26,6 @@ const FILE = path.join(__dirname, '..', 'pdc-flow-card.js');
   console.log('\ncampi:', r.n, r.dup.length ? 'DUPLICATI: ' + r.dup.join(', ') : '(nessun duplicato)');
   console.log('ordine config dopo il giro editor:', r.order);
   console.log(errs.length ? 'ERRORI:\n' + errs.join('\n') : 'nessun errore');
+  if (errs.length || r.dup.length) process.exitCode = 1;
   await b.close();
 })();

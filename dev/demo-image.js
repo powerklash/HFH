@@ -1,9 +1,9 @@
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const path = require('path');
 // rigenera images/esempio.png (immagine del README) dalla demo della card
 const D = __dirname;
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   const p = await b.newPage({ viewport: { width: 452, height: 1100 }, deviceScaleFactor: 2, timezoneId: 'Europe/Rome' });
   await p.goto('file://' + path.join(D, 'test-page.html'));
   await p.evaluate(() => {

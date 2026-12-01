@@ -1,9 +1,9 @@
 // controlla le animazioni con e senza "riduci animazioni" (prefers-reduced-motion)
-const { chromium } = require('playwright');
+const { launch } = require('./browser');
 const path = require('path');
 const D = __dirname;
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   for (const rm of ['no-preference', 'reduce']) for (const sempre of [false, true]) {
     const p = await b.newPage({ reducedMotion: rm });
     await p.goto('file://' + path.join(D, 'test-page.html'));

@@ -19,19 +19,21 @@ Le etichette dell'interfaccia di Home Assistant nelle istruzioni vanno date **in
 ## Struttura di `pdc-flow-card.js`
 - In testa: commento con tutte le chiavi, poi `PDC_VERSION` (da aumentare a ogni release).
 - Costanti: `PDC_NOMI` (nomi predefiniti, chiavi di `nomi:`), `PDC_COLORI` (chiavi di `colori:`),
-  `PDC_ENERGY_KEYS` / `PDC_ENTITY_KEYS` / `PDC_ENTITY_ORDER` / `PDC_CONFIG_ORDER` (chiavi e ordine nello YAML),
-  `PDC_DEMO` (stati della demo: `[dominio, stato, unità]`), `PDC_TEMPS` / `PDC_TEMP_RANGE` (colori per temperatura).
+  `PDC_CAMPI` (una riga per entità: ordine nello YAML, `energia`, `demo`, `sel`, `label`; da qui derivano le liste delle chiavi),
+  `PDC_TEMPS` / `PDC_TEMP_RANGE` (colori per temperatura).
 - Geometria energia: `PDC_E_FULL` / `PDC_E_COMPACT` (normale / fotovoltaico compatto), `PDC_E_LAYOUT`
   (`pieno` senza utenze, `utenze` con le pillole a destra), `PDC_U` (pillole delle utenze). Larghezza del disegno 420.
 - Markup: `PDC_SVG_ENERGY` (sezione energia, `sv-e`) e `PDC_SVG` (impianto e acqua, `sv-m` / `sv-w`); stile in `PDC_CSS`.
+- `_update` è diviso in `_updateLayout`, `_updateEnergy`, `_updateHeating`, `_updateWater`. `set hass` ridisegna solo se cambia
+  un'entità usata (o dopo 60 s). Ogni memoria sul DOM va azzerata in `_build`.
 - `class PdcFlowCard`: `setConfig`, `set hass`, `_build` (una volta), `_update` (a ogni stato: visibilità, testi, colori, flussi, layout).
   Helper: `_st`, `_num`, `_on`, `_kw`, `_text(id, txt, color)`, `_color(id, c)` (imposta `--c`), `_vis(ids, bool)`, `_flow(...)`.
   Dentro `_update`: `has(k)`, `fixed(k)` (colore fisso da `colori:`), `tc(k, v)` (colore per temperatura).
 - Click: elementi con `data-key` aprono il dettaglio dell'entità (more-info); con `data-toggle` chiamano `homeassistant.toggle`.
 - Icone: `pdcLoadIcon(icon)` legge il path MDI da `<ha-icon>` di HA e lo mette in cache.
 - Editor visuale: `PDC_FIELD_SELECTORS`, `PDC_GROUPS` (gruppi espandibili), `PDC_SECTIONS`, `PDC_LABELS`, `PDC_OPT_KEYS`,
-  `class PdcFlowCardEditor` con `toForm` / `fromForm`. Ogni nuova chiave va aggiunta a: commento in testa, liste delle chiavi,
-  `PDC_DEMO`, selettore, gruppo, etichetta, README (IT + EN).
+  `class PdcFlowCardEditor` con `toForm` / `fromForm`. Una nuova entità va aggiunta a: commento in testa, `PDC_CAMPI`, gruppo, README (IT + EN).
+  Un'opzione (non entità): anche `PDC_CONFIG_ORDER`, `PDC_OPT_KEYS`, selettore ed etichetta.
 - Animazioni: rispettano `prefers-reduced-motion` salvo `animazioni_sempre: true` (attributo `anim-sempre` sull'host).
 
 ## Prove (`dev/`)
@@ -44,6 +46,8 @@ Prima volta: `cd dev && npm install && npx playwright install chromium`.
 - `node dev/editor-test.js` — albero dei campi dell'editor e prova di `toForm` / `fromForm`.
 - `node dev/motion-test.js`, `node dev/click-test.js` — animazioni con "riduci animazioni" e pulsanti delle prese.
 Per mostrare un dettaglio, ritagliare e ingrandire l'area interessata delle immagini in `dev/out/`.
+
+`cd dev && npm test` esegue tutte le verifiche (anche su GitHub Actions). Con `PDC_BROWSER=chrome` usa Chrome installato.
 
 ## Modo di lavorare (concordato con l'utente)
 1. Ogni modifica: implementarla, rendere **un'immagine di esempio** (più scenari affiancati: notte/compatto, giorno con utenze, ecc.)
