@@ -52,6 +52,7 @@
  *   fv_compatto: false         # facoltativo: senza produzione il fotovoltaico resta grande (predefinito: si rimpicciolisce)
  *   alba_tramonto: false       # facoltativo: nasconde l'ora di alba (a sinistra) e tramonto (a destra) dei pannelli
  *   acqua_separata: true       # facoltativo: rete e stop come icone a sé (predefinito: dentro il contatore, con il totale)
+ *   lingua: it | en            # facoltativo: lingua dei testi nella card (senza: quella di Home Assistant, italiano o inglese)
  *   animazioni_sempre: true    # facoltativo: animazioni anche se il telefono/PC ha "riduci animazioni" attivo
  *   demo: true                 # facoltativo: dati di esempio finché non si imposta un'entità
  *   batteria_inverti / rete_inverti: true   # facoltativo: segno opposto della potenza
@@ -59,9 +60,46 @@
  *   soglia_energia: 0          # facoltativo: kW sopra cui rete e batteria si animano (0 = qualsiasi valore)
  */
 
-const PDC_VERSION = '0.35.0';
+const PDC_VERSION = '0.36.0';
 
-// Nomi predefiniti dei componenti (sezione "nomi:")
+// Nomi predefiniti dei componenti (sezione "nomi:"), in italiano e in inglese
+const PDC_NOMI_EN = {
+  sezione_energia: 'Energy',
+  fotovoltaico: 'Solar',
+  alba: 'sunrise',
+  tramonto: 'sunset',
+  inverter_1: 'Inverter 1',
+  inverter_2: 'Inverter 2',
+  ups: 'Inverter UPS',
+  batteria: 'Battery',
+  rete_elettrica: 'Grid',
+  casa: 'Home',
+  sezione_impianto: 'Heating',
+  sezione_acqua: 'Domestic water',
+  esterno: 'outdoor',
+  pompa_di_calore: 'Heat pump',
+  mandata: 'supply',
+  ritorno: 'return',
+  valvola_3_vie: '3-way',
+  ingresso_accumulo: 'inlet',
+  accumulo: 'Buffer',
+  circolatore: 'Pump',
+  pavimento: 'Floor',
+  bollitore: 'Boiler',
+  rete: 'Mains',
+  stop: 'Stop',
+  contatore: 'Meter',
+  puffer: 'Tank',
+  autoclave: 'Booster',
+  ricircolo: 'Recirc.',
+  rubinetto: 'Water',
+  sentina: 'Sump pump',
+  locale: 'Boiler room',
+  cancello: 'Gate',
+  tettoia: 'Canopy',
+  ingresso: 'Entrance',
+  setpoint: 'setpoint',
+};
 const PDC_NOMI = {
   sezione_energia: 'Energia',
   fotovoltaico: 'Fotovoltaico',
@@ -99,6 +137,44 @@ const PDC_NOMI = {
   ingresso: 'Ingresso',
   setpoint: 'setpoint',
 };
+const PDC_NOMI_LANG = { it: PDC_NOMI, en: PDC_NOMI_EN };
+
+// Testi scritti dalla card (stati, modalità, conferma), in italiano e in inglese
+const PDC_TXT = {
+  it: {
+    empty: "Scegli le entità dall'editor della card",
+    open: 'aperta', closed: 'chiusa',
+    gateOpen: 'aperto', gateClosed: 'chiuso', gateOpening: 'apertura', gateClosing: 'chiusura',
+    socket: (name, on) => `${name}: presa ${on ? 'accesa' : 'spenta'}`,
+    gridDown: 'staccata', gridIn: 'prelievo', gridOut: 'immissione',
+    heatPaused: 'Risc. in pausa', coolPaused: 'Raffr. in pausa', stopped: 'Ferma',
+    hotWater: 'Acqua calda', cooling: 'Raffrescamento', heating: 'Riscaldamento',
+    blocked: 'bloccata', standby: 'standby', running: 'in funzione',
+    pumpOff: 'spenta', pumpStopped: 'ferma',
+    today: (litres) => `oggi ${litres} L`,
+    confirmOn: (name) => `Accendere ${name}?`, confirmOff: (name) => `Spegnere ${name}?`, yes: 'Sì', no: 'No',
+  },
+  en: {
+    empty: 'Choose the entities in the card editor',
+    open: 'open', closed: 'closed',
+    gateOpen: 'open', gateClosed: 'closed', gateOpening: 'opening', gateClosing: 'closing',
+    socket: (name, on) => `${name}: socket ${on ? 'on' : 'off'}`,
+    gridDown: 'disconnected', gridIn: 'import', gridOut: 'export',
+    heatPaused: 'Heating paused', coolPaused: 'Cooling paused', stopped: 'Stopped',
+    hotWater: 'Hot water', cooling: 'Cooling', heating: 'Heating',
+    blocked: 'blocked', standby: 'standby', running: 'running',
+    pumpOff: 'off', pumpStopped: 'stopped',
+    today: (litres) => `today ${litres} L`,
+    confirmOn: (name) => `Turn on ${name}?`, confirmOff: (name) => `Turn off ${name}?`, yes: 'Yes', no: 'No',
+  },
+};
+// Lingua dei testi: "lingua: it" o "lingua: en", altrimenti quella di Home Assistant (italiano se è italiano, inglese negli altri casi)
+function pdcLang(config, hass) {
+  const forced = String((config && config.lingua) || 'auto').toLowerCase();
+  if (PDC_TXT[forced]) return forced;
+  const ha = String((hass && (hass.language || (hass.locale && hass.locale.language))) || 'it').toLowerCase();
+  return ha.startsWith('it') ? 'it' : 'en';
+}
 
 // Componenti a cui si può dare un colore (sezione "colori:")
 const PDC_COLORI = [
@@ -178,7 +254,7 @@ const pdcDaCampi = (nome) => Object.fromEntries(PDC_ENTITY_KEYS.filter((k) => PD
 const PDC_MAIN_KEYS = PDC_ENTITY_KEYS.filter((k) => !PDC_ENERGY_KEYS.includes(k));
 
 const PDC_CONFIG_ORDER = [
-  'type', 'title', 'animazioni_sempre', 'demo', 'entities', 'utenze',
+  'type', 'title', 'lingua', 'animazioni_sempre', 'demo', 'entities', 'utenze',
   'fv_compatto', 'alba_tramonto', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max',
   'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'temperature',
   'acqua_portata_unita', 'acqua_separata', 'puffer',
@@ -257,6 +333,10 @@ function pdcLoadIcon(icon) {
     }
   });
   PDC_ICON_CACHE.set(icon, p);
+  // un fallimento (icona non ancora disponibile) non resta in cache: si riprova al prossimo uso
+  p.then((path) => {
+    if (!path) PDC_ICON_CACHE.delete(icon);
+  });
   return p;
 }
 
@@ -306,7 +386,10 @@ function pdcCustomColor(v) {
   if (Array.isArray(v) && v.length >= 3) return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
   const s = String(v).trim();
   if (['none', 'state', 'default', 'auto'].includes(s)) return null;
-  if (PDC_THEME[s]) return `var(--${s}-color, ${PDC_THEME[s]})`;
+  if (Object.prototype.hasOwnProperty.call(PDC_THEME, s)) return `var(--${s}-color, ${PDC_THEME[s]})`;
+  // solo colori veri (nome, #hex, rgb(), hsl(), var(--...)): niente url() o altro codice CSS
+  if (typeof CSS !== 'undefined' && CSS.supports && !CSS.supports('color', s)) return null;
+  if (/url\s*\(|[;{}]/i.test(s)) return null;
   return s;
 }
 
@@ -784,10 +867,23 @@ const PDC_CSS = `
     --pdc-idle: var(--disabled-text-color, #6f7378);
   }
   ha-card { padding: 12px 10px 8px; overflow: hidden; }
-  .wrap { width: 100%; }
+  .wrap { width: 100%; position: relative; }
   svg.root { display: block; width: 100%; height: auto; font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, sans-serif)); }
   .clickable { cursor: pointer; }
+  .clickable:focus { outline: none; }
+  .clickable:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .hidden { display: none; }
+  /* conferma delle prese: riquadro in basso nella card */
+  .confirm { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    border-radius: 12px; border: 1px solid var(--divider-color, #444); background: var(--card-background-color, var(--pdc-bg));
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45); color: var(--primary-text-color); font: 14px/1.3 var(--ha-font-family-body, Roboto, sans-serif); }
+  .confirm.hidden { display: none; }
+  .confirm .q { flex: 1; }
+  .confirm button { font: inherit; min-height: 36px; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--divider-color, #555);
+    background: transparent; color: var(--primary-text-color); cursor: pointer; }
+  .confirm button.yes { background: var(--primary-color, #03a9f4); border-color: transparent; color: var(--text-primary-color, #fff); }
+  /* card fuori dallo schermo: animazioni in pausa */
+  :host([fuori-vista]) svg.root * { animation-play-state: paused !important; }
 
   .val  { fill: var(--primary-text-color); font-size: 13px; font-weight: 600; }
   .big  { fill: var(--primary-text-color); font-size: 19px; font-weight: 600; }
@@ -942,6 +1038,8 @@ class PdcFlowCard extends HTMLElement {
       this._config.entities.rete_stato = this._config.entities.gateway_stato_rete;
     }
     this._utenze = pdcUtenze(this._config);
+    // con una nuova configurazione i litri di oggi vanno ricalcolati
+    this._oggi = this._oggiTs = undefined;
     const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), 'sun.sun');
     this._watch = [...new Set(ids.filter(Boolean))];
     this._built = false;
@@ -965,6 +1063,11 @@ class PdcFlowCard extends HTMLElement {
     return Math.max(3, Math.round((this._vbH || 540) / 60));
   }
 
+  // Dashboard a sezioni: tutta la larghezza (12 colonne), altezza secondo il disegno
+  getGridOptions() {
+    return { columns: 12, rows: 'auto', min_columns: 6 };
+  }
+
   static getStubConfig() {
     return { demo: true, entities: {} };
   }
@@ -976,6 +1079,12 @@ class PdcFlowCard extends HTMLElement {
   // ---------- rendering ----------
   _render() {
     if (!this._config || !this._hass) return;
+    // cambiando la lingua i nomi predefiniti vanno riscritti: si ricostruisce il disegno
+    const lang = pdcLang(this._config, this._hass);
+    if (this._lang !== lang) {
+      this._lang = lang;
+      this._built = false;
+    }
     if (!this._built) this._build();
     const sig = this._signature();
     const now = Date.now();
@@ -989,20 +1098,65 @@ class PdcFlowCard extends HTMLElement {
 
   _build() {
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
-    const t = this._config.title ? String(this._config.title).replace(/[<>&"]/g, '') : '';
+    this._closeConfirm();
     this.shadowRoot.innerHTML =
-      `<style>${PDC_CSS}</style><ha-card${t ? ` header="${t}"` : ''}><div class="wrap">${PDC_SVG}</div></ha-card>`;
+      `<style>${PDC_CSS}</style><ha-card><div class="wrap" id="wrap">${PDC_SVG}` +
+      '<div class="confirm hidden" id="cf-box" role="alertdialog" aria-labelledby="cf-q"><span class="q" id="cf-q"></span>' +
+      '<button type="button" class="no" id="cf-no"></button><button type="button" class="yes" id="cf-yes"></button></div></div></ha-card>';
+    // il titolo si imposta come proprietà, mai dentro il testo HTML
+    if (this._config.title) this.shadowRoot.querySelector('ha-card').header = String(this._config.title);
     this._buildUtenze();
     this._els = {};
     this.shadowRoot.querySelectorAll('[id]').forEach((el) => (this._els[el.id] = el));
     this._svg = this.shadowRoot.querySelector('svg');
     // Il disegno è nuovo: vanno azzerate tutte le memorie di ciò che era già stato applicato a quello vecchio
     this._eH = this._vbH = this._mUp = this._wUp = this._wHdr = undefined;
-    this._layKey = this._merge = this._ws = this._r2b = undefined;
+    this._layKey = this._merge = this._ws = this._r2b = this._geo = undefined;
     this._extHdr = this._extW = this._alarmIcon = this._seen = undefined;
     this._svg.addEventListener('click', (ev) => this._click(ev));
+    // tastiera: gli elementi che si toccano si raggiungono con Tab e si attivano con Invio o Spazio
+    this._svg.querySelectorAll('[data-key],[data-entity],[data-toggle]').forEach((el) => {
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+    });
+    this._svg.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      this._activate(ev.composedPath());
+    });
+    this._els['cf-yes'].addEventListener('click', () => {
+      const yes = this._cfYes;
+      this._closeConfirm();
+      if (yes) yes();
+    });
+    this._els['cf-no'].addEventListener('click', () => this._closeConfirm());
+    this._els['cf-box'].addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') this._closeConfirm();
+    });
+    this._observe();
     this._applyNames();
     this._built = true;
+  }
+
+  // Fuori dallo schermo le animazioni si fermano (attributo "fuori-vista" sull'host): meno lavoro e meno batteria
+  _observe() {
+    if (this._io) this._io.disconnect();
+    if (typeof IntersectionObserver === 'undefined' || !this._els || !this._els.wrap) return;
+    this._io = new IntersectionObserver((entries) => {
+      const last = entries[entries.length - 1];
+      this.toggleAttribute('fuori-vista', !last.isIntersecting);
+    });
+    this._io.observe(this._els.wrap);
+  }
+
+  connectedCallback() {
+    if (this._built) this._observe();
+  }
+
+  disconnectedCallback() {
+    this._closeConfirm();
+    if (this._io) this._io.disconnect();
+    this.removeAttribute('fuori-vista');
   }
 
   // Una riga per utenza: icona, nome, valore e i pallini dalla casa all'utenza
@@ -1038,6 +1192,18 @@ class PdcFlowCard extends HTMLElement {
   }
 
   // Nomi personalizzati (sezione "nomi:")
+  // Testi della lingua in uso
+  get _t() {
+    return PDC_TXT[this._lang] || PDC_TXT.it;
+  }
+
+  // Nome di un componente: quello scelto in "nomi:", altrimenti il predefinito della lingua (stringa vuota = nessuna scritta)
+  _nome(k) {
+    const custom = this._config.nomi && typeof this._config.nomi === 'object' ? this._config.nomi : {};
+    const v = custom[k];
+    return v === undefined || v === null ? (PDC_NOMI_LANG[this._lang] || PDC_NOMI)[k] : String(v);
+  }
+
   _applyNames() {
     const custom = this._config.nomi && typeof this._config.nomi === 'object' ? this._config.nomi : {};
     for (const k of Object.keys(custom)) {
@@ -1045,10 +1211,8 @@ class PdcFlowCard extends HTMLElement {
     }
     // Chiave assente = nome predefinito; stringa vuota = nessuna scritta
     const n = {};
-    for (const k of Object.keys(PDC_NOMI)) {
-      const v = custom[k];
-      n[k] = v === undefined || v === null ? PDC_NOMI[k] : String(v);
-    }
+    for (const k of Object.keys(PDC_NOMI)) n[k] = this._nome(k);
+    if (this._els['t-empty']) this._els['t-empty'].textContent = this._t.empty;
     for (const k of Object.keys(n)) {
       const el = this._els['n-' + k];
       if (!el) continue;
@@ -1063,8 +1227,12 @@ class PdcFlowCard extends HTMLElement {
   }
 
   _click(ev) {
+    this._activate(ev.composedPath());
+  }
+
+  // Tocco o tastiera (Invio, Spazio) su un elemento: path = elementi dal bersaglio verso la radice
+  _activate(path) {
     if (this._demo) return;
-    const path = ev.composedPath();
     // pulsanti delle prese: accendono e spengono direttamente
     const tg = path.find((n) => n.getAttribute && n.getAttribute('data-toggle'));
     if (tg) {
@@ -1088,14 +1256,38 @@ class PdcFlowCard extends HTMLElement {
       this._moreInfo(id);
       return;
     }
-    if (!this._hass || typeof this._hass.callService !== 'function') return;
-    if (this._config.conferma_prese) {
-      const st = this._hass.states[id];
-      const name = (st && st.attributes && st.attributes.friendly_name) || id;
-      const verb = st && st.state === 'on' ? 'Spegnere' : 'Accendere';
-      if (!window.confirm(`${verb} ${name}?`)) return;
+    if (!this._config.conferma_prese) {
+      this._doToggle(id);
+      return;
     }
-    this._hass.callService('homeassistant', 'toggle', { entity_id: id });
+    // la conferma è un riquadro dentro la card: window.confirm non è affidabile nelle app per telefono
+    const st = this._hass && this._hass.states[id];
+    const name = (st && st.attributes && st.attributes.friendly_name) || id;
+    this._askConfirm((st && st.state === 'on' ? this._t.confirmOff : this._t.confirmOn)(name), () => this._doToggle(id));
+  }
+
+  _doToggle(id) {
+    if (this._hass && typeof this._hass.callService === 'function') this._hass.callService('homeassistant', 'toggle', { entity_id: id });
+  }
+
+  // Riquadro "Sì / No" in basso nella card; si chiude da solo dopo 10 secondi
+  _askConfirm(text, onYes) {
+    const box = this._els['cf-box'];
+    if (!box) return;
+    this._els['cf-q'].textContent = text;
+    this._els['cf-yes'].textContent = this._t.yes;
+    this._els['cf-no'].textContent = this._t.no;
+    this._cfYes = onYes;
+    box.classList.remove('hidden');
+    clearTimeout(this._cfTimer);
+    this._cfTimer = setTimeout(() => this._closeConfirm(), 10000);
+    this._els['cf-no'].focus();
+  }
+
+  _closeConfirm() {
+    clearTimeout(this._cfTimer);
+    this._cfYes = null;
+    if (this._els && this._els['cf-box']) this._els['cf-box'].classList.add('hidden');
   }
 
   _moreInfo(id) {
@@ -1177,6 +1369,14 @@ class PdcFlowCard extends HTMLElement {
       const u = String(s.attributes.unit_of_measurement || 'kW');
       if (u === 'W') v /= 1000;
       else if (u === 'MW') v *= 1000;
+      else if (u !== 'kW') {
+        // unità che non è una potenza: il valore si legge comunque come kW, ma si avvisa una volta sola
+        if (!this._unitWarned) this._unitWarned = new Set();
+        if (!this._unitWarned.has(id)) {
+          this._unitWarned.add(id);
+          console.warn(`pdc-flow-card: ${id} ha unità "${u}", non W, kW o MW: il valore è letto come kW`);
+        }
+      }
       tot = (tot || 0) + v;
     }
     return tot;
@@ -1314,25 +1514,36 @@ class PdcFlowCard extends HTMLElement {
     if (color !== undefined) el.style.fill = color || '';
   }
 
-  _fill(id, t, y0, h, color) {
+  // Posizione e altezza di un serbatoio, lette una volta dal suo contorno nel disegno ("fill-boiler" -> clipPath "cp-boiler")
+  _tank(id) {
+    if (!this._geo) this._geo = {};
+    if (this._geo[id] === undefined) {
+      const cp = this._els['cp-' + id.slice(5)];
+      const r = cp && cp.firstElementChild;
+      this._geo[id] = r ? { y0: Number(r.getAttribute('y')), h: Number(r.getAttribute('height')) } : null;
+    }
+    return this._geo[id];
+  }
+
+  // Riempie il serbatoio per una frazione k (0-1) della sua altezza
+  _fillTo(id, k, color) {
     const el = this._els[id];
-    if (!el) return;
-    const k = t === null ? 0 : Math.min(1, Math.max(0, (t - 10) / 50));
-    const fh = h * k;
-    el.setAttribute('y', (y0 + h - fh).toFixed(1));
+    const g = this._tank(id);
+    if (!el || !g) return;
+    const fh = g.h * k;
+    el.setAttribute('y', (g.y0 + g.h - fh).toFixed(1));
     el.setAttribute('height', fh.toFixed(1));
     el.style.fill = color || '';
   }
 
+  // Riempimento secondo la temperatura (10-60 °C)
+  _fill(id, t, color) {
+    this._fillTo(id, t === null ? 0 : Math.min(1, Math.max(0, (t - 10) / 50)), color);
+  }
+
   // Livello in % (0-100): l'acqua sale e scende con una breve transizione
-  _level(id, pct, y0, h, color) {
-    const el = this._els[id];
-    if (!el) return;
-    const k = pct === null || isNaN(pct) ? 0 : Math.min(1, Math.max(0, pct / 100));
-    const fh = h * k;
-    el.setAttribute('y', (y0 + h - fh).toFixed(1));
-    el.setAttribute('height', fh.toFixed(1));
-    el.style.fill = color || '';
+  _level(id, pct, color) {
+    this._fillTo(id, pct === null || isNaN(pct) ? 0 : Math.min(1, Math.max(0, pct / 100)), color);
   }
 
   // Quantità in litri: solo con livello e capacità impostati
@@ -1467,7 +1678,6 @@ class PdcFlowCard extends HTMLElement {
       return pdcTempColor(t, mn, mx);
     };
     const colora = (key) => !!(tcfg[key] && tcfg[key].colora);
-    const cExt = col('esterno', tc('esterno', tExt));
     const cMand = col('mandata', tc('mandata', tMand));
     const cRit = col('ritorno', tc('ritorno', tRit));
     const cAcs = col('bollitore', tc('bollitore', tAcs));
@@ -1765,8 +1975,7 @@ class PdcFlowCard extends HTMLElement {
       this._text('t-ups', pct);
       // la percentuale compare solo quando non è carica
       this._vis(['t-ups'], !ok);
-      const nm = (c.nomi || {}).ups;
-      this._els['ups-t'].textContent = `${nm !== undefined && nm !== null ? nm : PDC_NOMI.ups}: ${pct}`;
+      this._els['ups-t'].textContent = `${this._nome('ups')}: ${pct}`;
     }
     this._vis(['g-batt'], BATT);
     this._vis(['g-grid'], GRID || has('rete_stato'));
@@ -1786,30 +1995,29 @@ class PdcFlowCard extends HTMLElement {
       this._vis(['gate-closed'], !open);
       this._vis(['gate-open'], open);
       this._color('g-gate', fixed('cancello') || (open ? '#fb8c00' : gs ? '#b0bec5' : null));
-      const nomi = c.nomi || {};
-      const gName = nomi.cancello !== undefined && nomi.cancello !== null ? String(nomi.cancello) : PDC_NOMI.cancello;
-      const gTxt = gs ? (open ? (gv === 'opening' ? 'apertura' : gv === 'closing' ? 'chiusura' : 'aperto') : 'chiuso') : '';
-      this._text('t-gate', [gName, gTxt].filter(Boolean).join(' '), open ? '#fb8c00' : '');
+      const T = this._t;
+      const gTxt = gs ? (open ? (gv === 'opening' ? T.gateOpening : gv === 'closing' ? T.gateClosing : T.gateOpen) : T.gateClosed) : '';
+      this._text('t-gate', [this._nome('cancello'), gTxt].filter(Boolean).join(' '), open ? '#fb8c00' : '');
       const lOn = this._on('cancello_luce') === true;
       this._els['gate-lamp'].classList.toggle('on', lOn);
       this._els['gate-lamp'].style.setProperty('--l', lOn ? '#ffd54f' : 'var(--pdc-idle)');
       this._vis(['gate-lamp'], has('cancello_luce'));
     }
     if (TETT) {
-      const nomi = c.nomi || {};
       for (const [k, id, nk] of [['tettoia_prese', 'tt1', 'tettoia'], ['ingresso_prese', 'tt2', 'ingresso']]) {
         const on = this._on(k) === true;
         const g = this._els[id].querySelector('.tsw-g');
         if (on) g.style.setProperty('--s', fixed('prese') || '#ffca28');
         else g.style.removeProperty('--s');
-        const nm = nomi[nk] !== undefined && nomi[nk] !== null ? String(nomi[nk]) : PDC_NOMI[nk];
-        this._els[id + '-t'].textContent = `${nm}: presa ${on ? 'accesa' : 'spenta'}`;
+        this._els[id + '-t'].textContent = this._t.socket(this._nome(nk), on);
       }
     }
 
     // Allarme nel tetto: icona dell'entità (o quella di HA per lo stato) e colore dello stato
     const cTemp = this._num('casa_temperatura');
     this._vis(['g-casa-t'], HOUSE && has('casa_temperatura'));
+    // la temperatura occupa il posto del nome della casa: insieme si sovrapporrebbero
+    this._vis(['n-casa'], !(HOUSE && has('casa_temperatura')));
     this._color('g-casa-t', fixed('casa'));
     this._text('t-casa-t', cTemp === null ? '—' : f1(cTemp) + '°');
     const alSt = this._st('allarme');
@@ -1863,19 +2071,18 @@ class PdcFlowCard extends HTMLElement {
 
     // Batteria
     this._color('g-batt', cBat);
-    this._fill('fill-batt', soc === null ? null : 10 + (soc / 100) * 50, 218, 62, cBat);
+    this._fill('fill-batt', soc === null ? null : 10 + (soc / 100) * 50, cBat);
     this._text('t-soc', soc === null ? '' : f0(soc) + '%');
     paint('n-batteria', cSoc);
     this._els['b-bolt'].classList.toggle('on', batChg);
     this._text('t-batt', pBat === null ? '' : fmtP(pBat), batDis || batChg || cSoc ? cBatTxt : '');
-    this._text('t-batt-dir', batChg ? 'in carica' : batDis ? 'in scarica' : '');
 
     // Rete: animata solo quando la casa preleva
     const cGrid = gridDown ? PDC_COL.island : gridOut ? cGridOut : cGridIn;
     this._color('g-grid', gridDown ? PDC_COL.island : fixed('rete_elettrica') || (gridIn || gridOut ? cGrid : null));
     this._els['g-grid'].classList.toggle('run', gridIn && !gridDown);
     this._text('t-grid', fmtP(pGrid), gridIn || gridOut ? cGrid : '');
-    this._text('t-grid-dir', gridDown ? 'staccata' : gridIn ? 'prelievo' : gridOut ? 'immissione' : '', gridDown ? PDC_COL.island : '');
+    this._text('t-grid-dir', gridDown ? this._t.gridDown : gridIn ? this._t.gridIn : gridOut ? this._t.gridOut : '', gridDown ? PDC_COL.island : '');
 
     // Casa
     this._color('g-casa', fixed('casa') || (homeOn ? cHome : null));
@@ -1934,16 +2141,16 @@ class PdcFlowCard extends HTMLElement {
     // ---- Pompa di calore ----
     let mode, modeCol;
     if (!running) {
-      mode = heat ? 'Risc. in pausa' : cool ? 'Raffr. in pausa' : 'Ferma';
+      mode = heat ? this._t.heatPaused : cool ? this._t.coolPaused : this._t.stopped;
       modeCol = null;
     } else if (acs) {
-      mode = 'Acqua calda';
+      mode = this._t.hotWater;
       modeCol = PDC_COL.acs;
     } else if (cool) {
-      mode = 'Raffrescamento';
+      mode = this._t.cooling;
       modeCol = PDC_COL.cool;
     } else {
-      mode = 'Riscaldamento';
+      mode = this._t.heating;
       modeCol = PDC_COL.heat;
     }
     const pdcColor = running ? col('pompa_di_calore', modeCol) : null;
@@ -1993,14 +2200,14 @@ class PdcFlowCard extends HTMLElement {
     const boilTxt = colora('bollitore') ? tc('bollitore', tAcs) : null;
     this._text('t-boiler', fT(tAcs), boilTxt || '');
     paint('n-bollitore', boilTxt);
-    if (has('acs_livello')) this._level('fill-boiler', this._num('acs_livello'), 36, 194, cAcs);
-    else this._fill('fill-boiler', tAcs, 36, 194, cAcs);
+    if (has('acs_livello')) this._level('fill-boiler', this._num('acs_livello'), cAcs);
+    else this._fill('fill-boiler', tAcs, cAcs);
     this._litri('t-boil-l', 'acs_livello', c.acs_litri, cAcs);
     this._color('g-accu', cAccu);
     const accuTxt = colora('accumulo') ? tc('accumulo', tAccu) : null;
     this._text('t-accu', fT(tAccu), accuTxt || '');
     paint('n-accumulo', accuTxt);
-    this._fill('fill-accu', tAccu, 196, 80, cAccu);
+    this._fill('fill-accu', tAccu, cAccu);
     const spB = this._setpoint('acs_setpoint');
     const spA = this._setpoint('accumulo_setpoint');
     this._text('t-boil-sp', spB === null ? '—' : f1(spB) + '°');
@@ -2046,7 +2253,7 @@ class PdcFlowCard extends HTMLElement {
     this._color('g-src', fixed('rete') || COLD);
     const openCol = col('stop', PDC_COL.open);
     this._color('g-stop', stopState === null ? null : stopState ? PDC_COL.closed : openCol);
-    this._text('t-stop', stopState === null ? '—' : stopState ? 'chiusa' : 'aperta',
+    this._text('t-stop', stopState === null ? '—' : stopState ? this._t.closed : this._t.open,
       stopState === null ? '' : stopState ? PDC_COL.closed : openCol);
 
     this._color('g-meter', fixed('contatore') || (meterFlow ? COLD : null));
@@ -2059,7 +2266,7 @@ class PdcFlowCard extends HTMLElement {
     const cValve = stopState === null ? null : stopState ? PDC_COL.closed : openCol;
     if (cValve) this._els['m-valve'].style.setProperty('--v', cValve);
     else this._els['m-valve'].style.removeProperty('--v');
-    this._text('t-mvalve', stopState === null ? '—' : stopState ? 'chiusa' : 'aperta', cValve || '');
+    this._text('t-mvalve', stopState === null ? '—' : stopState ? this._t.closed : this._t.open, cValve || '');
 
     // Rete -> contatore -> puffer segue il contatore; se il contatore non c'è segue il flusso verso casa
     this._flow('wa', METER ? meterFlow : outFlow, COLD, METER ? durM : durW);
@@ -2070,7 +2277,7 @@ class PdcFlowCard extends HTMLElement {
     // Puffer e autoclave
     this._color('g-puffer', col('puffer', COLD));
     this._litri('t-puffer-l', 'puffer_livello', c.puffer_litri, null);
-    if (has('puffer_livello')) this._level('fill-puffer', this._num('puffer_livello'), 394, 84, col('puffer', COLD));
+    if (has('puffer_livello')) this._level('fill-puffer', this._num('puffer_livello'), col('puffer', COLD));
     this._color('g-auto', fixed('autoclave') || (acRun ? COLD : null));
     this._els['g-auto'].classList.toggle('run', !!acRun);
     if (acRpm) {
@@ -2079,9 +2286,9 @@ class PdcFlowCard extends HTMLElement {
     }
     const acBlocked = this._acBlocked();
     let acTxt;
-    if (acBlocked) acTxt = 'bloccata';
-    else if (acRpm !== null) acTxt = acRun ? f0(acRpm) + ' rpm' : 'standby';
-    else acTxt = acRun ? 'in funzione' : 'standby';
+    if (acBlocked) acTxt = this._t.blocked;
+    else if (acRpm !== null) acTxt = acRun ? f0(acRpm) + ' rpm' : this._t.standby;
+    else acTxt = acRun ? this._t.running : this._t.standby;
     this._text('t-ac-rpm', acTxt, acBlocked ? PDC_COL.closed : acRun ? col('autoclave', COLD) : '');
     this._text('t-ac-bar', acBar === null ? '' : f1(acBar) + ' bar');
 
@@ -2100,13 +2307,13 @@ class PdcFlowCard extends HTMLElement {
       if (sKw !== null) sRun = sKw > 0.005;
       else if (has('sentina_energia')) {
         const se = this._st('sentina_energia');
-        sRun = !!(se && se.last_changed && Date.now() - new Date(se.last_changed).getTime() < 90 * 1000 && parseFloat(se.state) > 0);
+        sRun = !!(se && parseFloat(se.state) > 0 && this._recentChange(this._ids('sentina_energia')[0], se));
       } else if (sOn !== null) sRun = sOn;
       if (sOn === false) sRun = false;
       let sTxt;
-      if (sOn === false) sTxt = 'spenta';
-      else if (sRun) sTxt = sKw !== null ? (sKw < 1 ? f0(sKw * 1000) + ' W' : f1(sKw) + ' kW') : 'in funzione';
-      else sTxt = 'ferma';
+      if (sOn === false) sTxt = this._t.pumpOff;
+      else if (sRun) sTxt = sKw !== null ? (sKw < 1 ? f0(sKw * 1000) + ' W' : f1(sKw) + ' kW') : this._t.running;
+      else sTxt = this._t.pumpStopped;
       this._color('g-sentina', fixed('sentina') || (sRun ? cSent : null));
       this._els['g-sentina'].classList.toggle('run', sRun);
       this._text('t-sent', sTxt, sOn === false ? PDC_COL.closed : sRun ? cSent : '');
@@ -2139,7 +2346,20 @@ class PdcFlowCard extends HTMLElement {
         litriOggi = this._oggi * this._toLitri(st && st.attributes.unit_of_measurement);
       }
     }
-    this._text('t-oggi', litriOggi === null ? '' : 'oggi ' + f0(litriOggi) + ' L');
+    this._text('t-oggi', litriOggi === null ? '' : this._t.today(f0(litriOggi)));
+  }
+
+  // Valore cambiato negli ultimi 90 secondi, senza fidarsi dell'orologio del dispositivo: conta il momento in cui la card
+  // ha visto cambiare il valore; per il primo stato letto si usa last_changed solo se l'orologio è plausibile (-5 / +90 s)
+  _recentChange(id, s) {
+    const now = Date.now();
+    if (!this._changes) this._changes = new Map();
+    const prev = this._changes.get(id);
+    if (!prev || prev.state !== s.state) this._changes.set(id, { state: s.state, t: prev ? now : 0 });
+    const seen = this._changes.get(id).t;
+    if (seen && now - seen < 90000) return true;
+    const age = s.last_changed ? now - new Date(s.last_changed).getTime() : Infinity;
+    return age > -5000 && age < 90000;
   }
 
   _toLitri(unit) {
@@ -2182,6 +2402,16 @@ const PDC_FIELD_SELECTORS = {
   ...pdcDaCampi('sel'),
   title: { text: {} },
   animazioni_sempre: { boolean: {} },
+  lingua: {
+    select: {
+      mode: 'dropdown',
+      options: [
+        { value: 'auto', label: 'Automatica (come Home Assistant)' },
+        { value: 'it', label: 'Italiano' },
+        { value: 'en', label: 'English' },
+      ],
+    },
+  },
   fv_compatto: { boolean: {} },
   alba_tramonto: { boolean: {} },
   batteria_inverti: { boolean: {} },
@@ -2240,25 +2470,30 @@ const PDC_GROUPS = [
   ['sentina', 'Pompa sentina', 'mdi:water-pump', ['sentina_potenza', 'sentina_energia', 'sentina_stato', 'nome_sentina', 'colore_sentina']],
 ];
 
-const PDC_OPT_KEYS = ['title', 'animazioni_sempre', 'acqua_portata_unita', 'puffer', 'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max', 'fv_compatto', 'alba_tramonto', 'acqua_separata'];
+const PDC_OPT_KEYS = ['title', 'lingua', 'animazioni_sempre', 'acqua_portata_unita', 'puffer', 'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max', 'fv_compatto', 'alba_tramonto', 'acqua_separata'];
 
 const PDC_TNUM = { number: { min: -30, max: 100, step: 1, mode: 'box', unit_of_measurement: '°C' } };
 
-function pdcSelectorFor(field) {
+function pdcSelectorFor(field, lang = 'it') {
   if (field.startsWith('tcolora_')) return { boolean: {} };
   if (field.startsWith('tmin_') || field.startsWith('tmax_')) return PDC_TNUM;
   if (field.startsWith('nome_')) return { text: {} };
   if (field.startsWith('colore_')) return { ui_color: { include_none: true } };
-  return PDC_FIELD_SELECTORS[field] || { text: {} };
+  const sel = PDC_FIELD_SELECTORS[field] || { text: {} };
+  // le voci dei menu a tendina seguono la lingua dell'editor
+  if (lang === 'en' && sel.select) {
+    return { select: { ...sel.select, options: sel.select.options.map((o) => ({ ...o, label: PDC_ED_EN.options[o.label] || o.label })) } };
+  }
+  return sel;
 }
 
-const pdcGroup = ([key, title, icon, fields]) => ({
+const pdcGroup = ([key, title, icon, fields], lang = 'it') => ({
   type: 'expandable',
   name: 'g_' + key,
   flatten: true,
-  title,
+  title: lang === 'en' ? PDC_ED_EN.groups[key] || title : title,
   icon,
-  schema: fields.map((f) => ({ name: f, selector: pdcSelectorFor(f) })),
+  schema: fields.map((f) => ({ name: f, selector: pdcSelectorFor(f, lang) })),
 });
 
 // Campi di ogni utenza ("u0_entity", "u0_nome"...); dopo l'ultima c'è un gruppo vuoto per aggiungerne una
@@ -2282,13 +2517,15 @@ const PDC_SECTIONS = [
     ['rete', 'stop', 'contatore', 'puffer', 'autoclave', 'ricircolo', 'rubinetto', 'sentina']],
 ];
 
-function pdcEditorSchema(config) {
+function pdcEditorSchema(config, lang = 'it') {
+  const en = lang === 'en';
   const n = Array.isArray(config.utenze) ? config.utenze.length : 0;
   const byKey = Object.fromEntries(PDC_GROUPS.map((g) => [g[0], g]));
-  const out = [{ name: 'title', selector: pdcSelectorFor('title') }, { name: 'animazioni_sempre', selector: pdcSelectorFor('animazioni_sempre') }];
-  for (const [key, title, icon, fields, groups] of PDC_SECTIONS) {
-    const schema = fields.map((f) => ({ name: f, selector: pdcSelectorFor(f) }));
-    for (const gk of groups) schema.push(pdcGroup(byKey[gk]));
+  const out = ['title', 'lingua', 'animazioni_sempre'].map((name) => ({ name, selector: pdcSelectorFor(name, lang) }));
+  for (const [key, itTitle, icon, fields, groups] of PDC_SECTIONS) {
+    const title = en ? PDC_ED_EN.sections[key] : itTitle;
+    const schema = fields.map((f) => ({ name: f, selector: pdcSelectorFor(f, lang) }));
+    for (const gk of groups) schema.push(pdcGroup(byKey[gk], lang));
     if (key === 'energia') {
       // utenze elettriche: escono dalla casa
       for (let i = 0; i <= n; i++) {
@@ -2297,7 +2534,7 @@ function pdcEditorSchema(config) {
           type: 'expandable',
           name: 'g_u' + i,
           flatten: true,
-          title: add ? 'Aggiungi utenza elettrica' : 'Utenza ' + (i + 1),
+          title: en ? (add ? 'Add electric load' : 'Electric load ' + (i + 1)) : add ? 'Aggiungi utenza elettrica' : 'Utenza ' + (i + 1),
           icon: add ? 'mdi:plus' : 'mdi:power-plug-outline',
           schema: (add ? ['entity'] : PDC_U_FIELDS).map((f) => ({ name: `u${i}_${f}`, selector: PDC_U_SELECTORS[f] })),
         });
@@ -2311,6 +2548,7 @@ function pdcEditorSchema(config) {
 const PDC_LABELS = {
   ...pdcDaCampi('label'),
   title: 'Titolo della card',
+  lingua: 'Lingua dei testi nella card (nomi predefiniti, stati)',
   animazioni_sempre: 'Animazioni anche con "riduci animazioni" attivo sul telefono',
   colore_ups: 'Colore UPS carico',
   nome_fotovoltaico: 'Nome pannelli',
@@ -2356,6 +2594,135 @@ const PDC_LABELS = {
   colore_ricircolo: 'Colore pompa e linea',
 };
 
+// Editor in inglese (la lingua dell'editor è quella di Home Assistant; l'italiano è nelle tabelle sopra)
+const PDC_ED_EN = {
+  groups: {
+    fotovoltaico: 'Solar and inverters', batteria: 'Storage battery', rete_elettrica: 'Electric grid', casa: 'Home',
+    cancello: 'Gate (below the house)', prese: 'Canopy and entrance sockets', esterno: 'Outdoor temperature', locale: 'Boiler room',
+    pompa_di_calore: 'Heat pump', valvola_3_vie: '3-way valve (hot water cycle)', mandata: 'Supply', ritorno: 'Return',
+    bollitore: 'Boiler', accumulo: 'Buffer tank', ingresso_accumulo: 'Buffer tank inlet', circolatore: 'Floor pump', pavimento: 'Floor',
+    rete: 'Mains and water lines', stop: 'Water stop', contatore: 'Meter', puffer: 'Break tank', autoclave: 'Booster pump',
+    ricircolo: 'Recirculation', rubinetto: 'Tap', sentina: 'Sump pump',
+  },
+  sections: { energia: 'Energy', impianto: 'Heat pump and heating', acqua: 'Domestic water' },
+  options: { 'Automatica (dal sensore)': 'Automatic (from the sensor)', 'Automatica (come Home Assistant)': 'Automatic (as Home Assistant)' },
+  labels: {
+    temperatura_esterna: 'Temperature sensor', fv_potenza: 'Power produced (total)', inverter_1_potenza: 'Inverter 1: power',
+    inverter_2_potenza: 'Inverter 2: power', ups_batteria: 'Inverter UPS: battery charge (%, flashing red below 100%)',
+    sole: 'Sun (sunrise and sunset)', fv_previsione: 'Production forecast now', meteo: 'Weather (rain or snow under the cloud)',
+    batteria_livello: 'Charge level (%)', batteria_potenza: 'Power (positive = discharging)',
+    rete_potenza: 'Power (positive = import from the grid)', rete_stato: 'Grid status (on = connected)',
+    casa_potenza: 'House consumption', casa_temperatura: 'House temperature (small, in the roof above the shield)',
+    allarme: 'Alarm (shield in the house roof)', cancello_stato: 'Gate open/closed (on or open = open)',
+    cancello_luce: 'Gate light (on = lit)', tettoia_prese: 'Canopy socket (button: turns on/off)',
+    ingresso_prese: 'Entrance socket (button: turns on/off)', locale_temperatura: 'Room temperature', locale_umidita: 'Room humidity',
+    pdc_potenza: 'Power (one or more sensors, summed)', riscaldamento: 'Heating mode', raffrescamento: 'Cooling mode',
+    acs_potenza: 'Hot water cycle power (tank)', acs_attiva: 'Or: hot water cycle active (on/off)',
+    pdc_mandata: 'Temperature sensor', pdc_ritorno: 'Temperature sensor', acs_temperatura: 'Temperature sensor',
+    acs_setpoint: 'Setpoint (small number in the tank)', accumulo_temperatura: 'Temperature sensor',
+    accumulo_setpoint: 'Setpoint (small number in the tank)', accumulo_ingresso: 'Temperature sensor', circolatore: 'Pump status',
+    pavimento_mandata: 'Supply temperature', pavimento_ritorno: 'Return temperature',
+    acs_livello: 'Water level in % (the drawing rises and falls)', puffer_livello: 'Break tank water level in % (the drawing rises and falls)',
+    acqua_valvola: 'Valve (on = open)', acqua_portata: 'Flow rate',
+    acqua_totale: "Total meter (m³ inside the meter; also calculates today's litres)", acqua_oggi: 'Or: litres today',
+    autoclave_velocita: 'Speed (rpm)', autoclave_pressione: 'Pressure', autoclave_portata: 'Flow rate', autoclave_stato: 'Status',
+    autoclave_comando: 'Booster lock (opens when tapping the booster)', ricircolo: 'Recirculation pump',
+    sentina_potenza: 'Power (on when drawing current)', sentina_energia: 'Energy used', sentina_stato: 'Power supply (off = off)',
+    title: 'Card title', lingua: 'Language of the texts in the card (default names, states)',
+    animazioni_sempre: 'Animations even with "reduce motion" on the phone', colore_ups: 'Charged UPS colour',
+    nome_fotovoltaico: 'Panels name', nome_inverter_1: 'Inverter 1 name', nome_inverter_2: 'Inverter 2 name',
+    colore_inverter: 'Inverter colour', fv_compatto: 'Smaller when not producing (moon at night, cloud by day)',
+    alba_tramonto: 'Sunrise time (left) and sunset time (right) of the panels', nome_alba: 'Text before the sunrise time',
+    nome_tramonto: 'Text before the sunset time', colore_sentina: 'Pump and line colour',
+    batteria_inverti: 'Inverted sign (positive = charging)', batteria_colora: 'Colour by charge (red empty → green full)',
+    acs_litri: 'Boiler capacity in litres', puffer_litri: 'Break tank capacity in litres', batteria_min: 'Red up to',
+    batteria_max: 'Green from', rete_inverti: 'Inverted sign (positive = export)',
+    soglia_energia: 'Grid and battery animated above (0 = always)', colore_prese: 'Colour of buttons when on',
+    conferma_prese: 'Ask for confirmation before switching', nome_sezione_energia: 'Section name',
+    colore_rete_elettrica: 'Icon and line colour', colore_fotovoltaico: 'Icon and line colour', colore_batteria: 'Battery and line colour',
+    colore_casa: 'Icon and line colour', soglia_pdc: 'On above', soglia_acs: 'Hot water cycle above',
+    acqua_portata_unita: 'Flow rate unit', puffer: 'Show even without a booster pump',
+    acqua_separata: 'Mains and stop as separate icons (not inside the meter)', nome_sezione_impianto: 'Section name',
+    nome_sezione_acqua: 'Section name', nome_setpoint: 'Text before the setpoint', colore_acqua_fredda: 'Colour of the water lines',
+    colore_mandata: 'Line colour', colore_ritorno: 'Line colour', colore_ingresso_accumulo: 'Line colour',
+    colore_bollitore: 'Tank colour', colore_accumulo: 'Tank colour', colore_puffer: 'Tank colour',
+    colore_pavimento: 'Drawing and lines colour', colore_ricircolo: 'Pump and line colour',
+  },
+  generic: {
+    nome: 'Name', colore: 'Icon colour', tcolora: 'Colour name, value and icon with the temperature', tmin: 'Light blue up to', tmax: 'Red from',
+    u: { entity: 'Entity', nome: 'Name', icona: 'Icon', colore: 'Colour', nascondi: 'Hide when off', soglia: 'On above' },
+  },
+  help: {
+    nome: 'Leave empty to show no text',
+    colore: 'Always applies, even when stopped. None = automatic (temperature or state, grey when stopped)',
+    default: 'Default: ',
+    colore_rete_elettrica: 'None = blue when importing, purple when exporting',
+    litri: 'With the level: shows the quantity in litres. Empty = quantity not shown',
+    batteria_colora: 'Colours battery, line, percentage and name. A fixed colour, if chosen, applies to the drawing',
+    rete_stato: 'If the grid goes down, "disconnected" is shown under the grid',
+    u_soglia: "In the sensor's unit. Empty = power above 10 W, other values above 0",
+    u_entity: 'Power (W or kW) or another sensor: state, percentage…',
+    autoclave_comando: 'A select with Abilita / Disabilita options (enable / disable), or a switch (off = blocked)',
+    sole: 'Empty = sun.sun',
+    temperatura_esterna: 'Shown small to the left of the house roof (without the energy section: in the heating system title)',
+    fv_previsione: 'For example Forecast.Solar: with 0 W expected it is night (moon), otherwise bad weather (cloud)',
+    sentina_energia: 'Without the power sensor, the pump is considered on when this value has just increased',
+  },
+};
+
+// Etichetta di un campo dell'editor nella lingua indicata
+function pdcLabel(sch, lang = 'it') {
+  const n = sch.name;
+  if (lang === 'en') {
+    const E = PDC_ED_EN;
+    if (E.labels[n]) return E.labels[n];
+    const um = /^u\d+_(\w+)$/.exec(n);
+    if (um) return E.generic.u[um[1]];
+    if (n.startsWith('nome_')) return E.generic.nome;
+    if (n.startsWith('colore_')) return E.generic.colore;
+    if (n.startsWith('tcolora_')) return E.generic.tcolora;
+    if (n.startsWith('tmin_')) return E.generic.tmin;
+    if (n.startsWith('tmax_')) return E.generic.tmax;
+    return sch.title || n;
+  }
+  if (PDC_LABELS[n]) return PDC_LABELS[n];
+  const um = /^u\d+_(\w+)$/.exec(n);
+  if (um) return { entity: 'Entità', nome: 'Nome', icona: 'Icona', colore: 'Colore', nascondi: 'Nascondi quando è spenta', soglia: 'Accesa sopra' }[um[1]];
+  if (n.startsWith('nome_')) return 'Nome';
+  if (n.startsWith('colore_')) return 'Colore icona';
+  if (n.startsWith('tcolora_')) return 'Colora nome, valore e icona con la temperatura';
+  if (n.startsWith('tmin_')) return 'Celeste fino a';
+  if (n.startsWith('tmax_')) return 'Rosso da';
+  return sch.title || n;
+}
+
+// Testo di aiuto sotto un campo dell'editor (undefined = nessuno)
+function pdcHelper(sch, lang = 'it') {
+  const n = sch.name;
+  const en = lang === 'en';
+  const H = PDC_ED_EN.help;
+  if (n.startsWith('nome_')) return en ? H.nome : 'Lascia vuoto per non mostrare nessuna scritta';
+  if (n === 'colore_rete_elettrica') return en ? H.colore_rete_elettrica : 'Nessuno = blu in prelievo, viola in immissione';
+  if (n.startsWith('colore_')) return en ? H.colore : 'Vale sempre, anche da fermo. Nessuno = automatico (temperatura o stato, grigio da fermo)';
+  if (n.startsWith('tmin_') || n.startsWith('tmax_')) {
+    const d = PDC_TEMP_RANGE[n.slice(5)] || [10, 55];
+    return (en ? H.default : 'Predefinito: ') + (n.startsWith('tmin_') ? d[0] : d[1]) + ' °C';
+  }
+  if (n === 'acs_litri' || n === 'puffer_litri') return en ? H.litri : 'Con il livello: mostra la quantità in litri. Vuoto = quantità non mostrata';
+  if (n === 'batteria_min') return (en ? H.default : 'Predefinito: ') + '0 %';
+  if (n === 'batteria_max') return (en ? H.default : 'Predefinito: ') + '100 %';
+  if (n === 'batteria_colora') return en ? H.batteria_colora : 'Colora batteria, linea, percentuale e nome. Un colore fisso, se scelto, vale per il disegno';
+  if (n === 'rete_stato') return en ? H.rete_stato : 'Se la rete si stacca, sotto la rete compare "staccata"';
+  if (/^u\d+_soglia$/.test(n)) return en ? H.u_soglia : "Nell'unità del sensore. Vuoto = potenze sopra 10 W, altri valori sopra 0";
+  if (/^u\d+_entity$/.test(n)) return en ? H.u_entity : 'Potenza (W o kW) oppure un altro sensore: stato, percentuale…';
+  if (n === 'autoclave_comando') return en ? H.autoclave_comando : 'Un select con le opzioni Abilita / Disabilita, oppure uno switch (off = bloccata)';
+  if (n === 'sole') return en ? H.sole : 'Vuoto = sun.sun';
+  if (n === 'temperatura_esterna') return en ? H.temperatura_esterna : 'Compare piccola a sinistra del tetto della casa (senza la parte energia: nel titolo dell’impianto)';
+  if (n === 'fv_previsione') return en ? H.fv_previsione : 'Per esempio Forecast.Solar: con 0 W previsti è notte (luna), altrimenti brutto tempo (nuvola)';
+  if (n === 'sentina_energia') return en ? H.sentina_energia : 'Senza il sensore di potenza, la pompa risulta accesa quando questo valore è appena salito';
+  return undefined;
+}
+
 class PdcFlowCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { ...config };
@@ -2390,63 +2757,36 @@ class PdcFlowCardEditor extends HTMLElement {
     if (!this._config || !this._hass || !customElements.get('ha-form')) return;
     if (!this._form) {
       this._form = document.createElement('ha-form');
-      this._form.computeLabel = (sch) => {
-        if (PDC_LABELS[sch.name]) return PDC_LABELS[sch.name];
-        const um = /^u\d+_(\w+)$/.exec(sch.name);
-        if (um) return { entity: 'Entità', nome: 'Nome', icona: 'Icona', colore: 'Colore', nascondi: 'Nascondi quando è spenta', soglia: 'Accesa sopra' }[um[1]];
-        if (sch.name.startsWith('nome_')) return 'Nome';
-        if (sch.name.startsWith('colore_')) return 'Colore icona';
-        if (sch.name.startsWith('tcolora_')) return 'Colora nome, valore e icona con la temperatura';
-        if (sch.name.startsWith('tmin_')) return 'Celeste fino a';
-        if (sch.name.startsWith('tmax_')) return 'Rosso da';
-        return sch.title || sch.name;
-      };
-      this._form.computeHelper = (sch) => {
-        if (sch.name.startsWith('nome_')) return 'Lascia vuoto per non mostrare nessuna scritta';
-        if (sch.name.startsWith('colore_')) return 'Vale sempre, anche da fermo. Nessuno = automatico (temperatura o stato, grigio da fermo)';
-        if (sch.name.startsWith('tmin_') || sch.name.startsWith('tmax_')) {
-          const d = PDC_TEMP_RANGE[sch.name.slice(5)] || [10, 55];
-          return 'Predefinito: ' + (sch.name.startsWith('tmin_') ? d[0] : d[1]) + ' °C';
-        }
-        if (sch.name === 'colore_rete_elettrica') return 'Nessuno = blu in prelievo, viola in immissione';
-        if (sch.name === 'acs_litri' || sch.name === 'puffer_litri') return 'Con il livello: mostra la quantità in litri. Vuoto = quantità non mostrata';
-        if (sch.name === 'batteria_min') return 'Predefinito: 0 %';
-        if (sch.name === 'batteria_max') return 'Predefinito: 100 %';
-        if (sch.name === 'batteria_colora') return 'Colora batteria, linea, percentuale e nome. Un colore fisso, se scelto, vale per il disegno';
-        if (sch.name === 'rete_stato') return 'Se la rete si stacca, sotto la rete compare "staccata"';
-        if (/^u\d+_soglia$/.test(sch.name)) return "Nell'unità del sensore. Vuoto = potenze sopra 10 W, altri valori sopra 0";
-        if (/^u\d+_entity$/.test(sch.name)) return 'Potenza (W o kW) oppure un altro sensore: stato, percentuale…';
-        if (sch.name === 'autoclave_comando') return 'Un select con le opzioni Abilita / Disabilita, oppure uno switch (off = bloccata)';
-        if (sch.name === 'sole') return 'Vuoto = sun.sun';
-        if (sch.name === 'temperatura_esterna') return 'Compare piccola a sinistra del tetto della casa (senza la parte energia: nel titolo dell’impianto)';
-        if (sch.name === 'fv_previsione') return 'Per esempio Forecast.Solar: con 0 W previsti è notte (luna), altrimenti brutto tempo (nuvola)';
-        if (sch.name === 'sentina_energia') return 'Senza il sensore di potenza, la pompa risulta accesa quando questo valore è appena salito';
-        return undefined;
-      };
+      // la lingua dell'editor è quella di Home Assistant (non quella scelta per la card con "lingua:")
+      this._form.computeLabel = (sch) => pdcLabel(sch, this._edLang);
+      this._form.computeHelper = (sch) => pdcHelper(sch, this._edLang);
       this._form.addEventListener('value-changed', (ev) => {
         ev.stopPropagation();
-        const cfg = PdcFlowCardEditor.fromForm(ev.detail.value, this._config);
+        const cfg = PdcFlowCardEditor.fromForm(ev.detail.value, this._config, pdcLang(this._config, this._hass));
         this._config = cfg;
         this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: cfg }, bubbles: true, composed: true }));
       });
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.data = PdcFlowCardEditor.toForm(this._config);
+    this._form.data = PdcFlowCardEditor.toForm(this._config, pdcLang(this._config, this._hass));
     const nU = Array.isArray(this._config.utenze) ? this._config.utenze.length : 0;
-    if (this._schemaN !== nU) {
-      this._form.schema = pdcEditorSchema(this._config);
+    const edLang = pdcLang({}, this._hass);
+    if (this._schemaN !== nU || this._edLang !== edLang) {
+      this._edLang = edLang;
+      this._form.schema = pdcEditorSchema(this._config, edLang);
       this._schemaN = nU;
     }
   }
 
   // Dalla configurazione YAML ai campi piatti del form
-  static toForm(config) {
+  static toForm(config, lang = 'it') {
     const d = {};
     const ent = config.entities || {};
     for (const k of PDC_ENTITY_KEYS) if (ent[k] !== undefined) d[k] = ent[k];
     const nomi = config.nomi || {};
-    for (const k of Object.keys(PDC_NOMI)) d['nome_' + k] = nomi[k] !== undefined && nomi[k] !== null ? String(nomi[k]) : PDC_NOMI[k];
+    const defaults = PDC_NOMI_LANG[lang] || PDC_NOMI;
+    for (const k of Object.keys(PDC_NOMI)) d['nome_' + k] = nomi[k] !== undefined && nomi[k] !== null ? String(nomi[k]) : defaults[k];
     for (const [k, v] of Object.entries(config.colori || {})) d['colore_' + k] = v;
     for (const [k, o] of Object.entries(config.temperature || {})) {
       if (!o || typeof o !== 'object') continue;
@@ -2456,6 +2796,7 @@ class PdcFlowCardEditor extends HTMLElement {
     }
     for (const k of PDC_OPT_KEYS) if (config[k] !== undefined) d[k] = config[k];
     if (!d.acqua_portata_unita) d.acqua_portata_unita = 'auto';
+    if (!d.lingua) d.lingua = 'auto';
     d.fv_compatto = config.fv_compatto !== false;
     d.alba_tramonto = config.alba_tramonto !== false;
     if (!d.rete_stato && ent.gateway_stato_rete) d.rete_stato = ent.gateway_stato_rete;
@@ -2475,7 +2816,7 @@ class PdcFlowCardEditor extends HTMLElement {
   }
 
   // Dai campi del form alla configurazione YAML (i campi vuoti vengono tolti)
-  static fromForm(value, original) {
+  static fromForm(value, original, lang = 'it') {
     const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
     const cfg = { ...original };
     const ent = { ...(original.entities || {}) };
@@ -2491,10 +2832,11 @@ class PdcFlowCardEditor extends HTMLElement {
     if (Object.keys(ent).length) delete cfg.demo;
 
     const nomi = {};
+    const defaults = PDC_NOMI_LANG[lang] || PDC_NOMI;
     for (const k of Object.keys(PDC_NOMI)) {
       const v = value['nome_' + k];
       if (empty(v)) nomi[k] = '';
-      else if (v !== PDC_NOMI[k]) nomi[k] = v;
+      else if (v !== defaults[k]) nomi[k] = v;
     }
     if (Object.keys(nomi).length) cfg.nomi = nomi;
     else delete cfg.nomi;
@@ -2523,6 +2865,7 @@ class PdcFlowCardEditor extends HTMLElement {
       else cfg[k] = value[k];
     }
     if (cfg.acqua_portata_unita === 'auto') delete cfg.acqua_portata_unita;
+    if (cfg.lingua === 'auto') delete cfg.lingua;
     if (!cfg.puffer) delete cfg.puffer;
     if (!cfg.conferma_prese) delete cfg.conferma_prese;
     if (!cfg.acqua_separata) delete cfg.acqua_separata;

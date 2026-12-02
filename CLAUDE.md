@@ -34,6 +34,10 @@ Le etichette dell'interfaccia di Home Assistant nelle istruzioni vanno date **in
 - Editor visuale: `PDC_FIELD_SELECTORS`, `PDC_GROUPS` (gruppi espandibili), `PDC_SECTIONS`, `PDC_LABELS`, `PDC_OPT_KEYS`,
   `class PdcFlowCardEditor` con `toForm` / `fromForm`. Una nuova entità va aggiunta a: commento in testa, `PDC_CAMPI`, gruppo, README (IT + EN).
   Un'opzione (non entità): anche `PDC_CONFIG_ORDER`, `PDC_OPT_KEYS`, selettore ed etichetta.
+- Lingue: i testi della card sono in `PDC_TXT` e i nomi predefiniti in `PDC_NOMI` / `PDC_NOMI_EN` (lingua da `lingua:` o da Home Assistant,
+  `pdcLang`). L'editor segue la lingua di Home Assistant: etichette, titoli dei gruppi, aiuti e voci dei menu in italiano nel codice
+  e in inglese in `PDC_ED_EN`; ogni nuova etichetta, gruppo o voce di menu va tradotta (lo verifica `npm test`).
+- Conferma delle prese: riquadro dentro la card (`_askConfirm`), mai `window.confirm`. Ogni elemento cliccabile è raggiungibile da tastiera.
 - Animazioni: rispettano `prefers-reduced-motion` salvo `animazioni_sempre: true` (attributo `anim-sempre` sull'host).
 
 ## Prove (`dev/`)

@@ -3,8 +3,9 @@
   "private": true,
   "description": "Strumenti di prova per pdc-flow-card (non servono a HACS)",
   "scripts": {
-    "test": "node check.js && node test.js && node reconfig-test.js && node editor-test.js",
+    "test": "node check.js && node lint.js && node test.js && node reconfig-test.js && node editor-test.js",
     "check": "node check.js",
+    "lint": "node lint.js",
     "render": "node render.js",
     "demo": "node demo-image.js",
     "editor": "node editor-test.js",
@@ -12,6 +13,7 @@
     "click": "node click-test.js"
   },
   "devDependencies": {
+    "eslint": "9.39.1",
     "playwright": "1.48.2"
   }
 }

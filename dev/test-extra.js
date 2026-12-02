@@ -11,10 +11,10 @@ async function skipUpdates({ b, mount, check }) {
     let n = 0;
     const update = card._update.bind(card);
     card._update = () => (n++, update());
-    const { states, locale } = card._rawHass;
-    card.hass = { states: { ...states, 'sensor.altro': { state: '5', attributes: {} } }, locale };
+    const { states, locale, language } = card._rawHass;
+    card.hass = { states: { ...states, 'sensor.altro': { state: '5', attributes: {} } }, locale, language };
     const other = n;
-    card.hass = { states: { 'sensor.h': { state: '2', attributes: { unit_of_measurement: 'kW' } } }, locale };
+    card.hass = { states: { 'sensor.h': { state: '2', attributes: { unit_of_measurement: 'kW' } } }, locale, language };
     const mine = n - other;
     card._seenAt -= 61000;
     card.hass = { ...card._rawHass };
@@ -26,26 +26,84 @@ async function skipUpdates({ b, mount, check }) {
 
 // prese: solo interruttori e luci, conferma facoltativa
 async function toggles({ b, mount, check }) {
+  // answer: null = nessuna risposta, 'yes' / 'no' = tocco sul pulsante del riquadro di conferma
   for (const [name, id, conferma, answer, want] of [
-    ['interruttore', 'switch.t', false, true, { calls: 1, info: 0, asked: 0 }],
-    ['serratura', 'lock.porta', false, true, { calls: 0, info: 1, asked: 0 }],
-    ['conferma negata', 'switch.t', true, false, { calls: 0, info: 0, asked: 1 }],
-    ['conferma data', 'light.l', true, true, { calls: 1, info: 0, asked: 1 }],
+    ['interruttore', 'switch.t', false, null, { calls: 1, info: 0, box: false }],
+    ['serratura', 'lock.porta', false, null, { calls: 0, info: 1, box: false }],
+    ['conferma: riquadro aperto', 'switch.t', true, null, { calls: 0, info: 0, box: true, text: 'Accendere switch.t?' }],
+    ['conferma negata', 'switch.t', true, 'no', { calls: 0, info: 0, box: false }],
+    ['conferma data', 'light.l', true, 'yes', { calls: 1, info: 0, box: false }],
   ]) {
     const cfg = { entities: { casa_potenza: 'sensor.h', tettoia_prese: id }, conferma_prese: conferma };
     const { p } = await mount(b, cfg, { 'sensor.h': st('1'), [id]: st('off') });
     const r = await p.evaluate((answer) => {
       const card = window.card;
-      const got = { calls: 0, info: 0, asked: 0 };
-      window.confirm = () => (got.asked++, answer);
+      const sr = card.shadowRoot;
+      const got = { calls: 0, info: 0 };
       card._hass.callService = () => got.calls++;
       card.addEventListener('hass-more-info', () => got.info++);
-      card.shadowRoot.querySelector('[data-toggle="tettoia_prese"] circle').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      sr.querySelector('[data-toggle="tettoia_prese"] circle').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      const box = sr.getElementById('cf-box');
+      const text = sr.getElementById('cf-q').textContent;
+      if (answer) sr.getElementById('cf-' + answer).click();
+      got.box = !box.classList.contains('hidden');
+      if (got.box) got.text = text;
       return got;
     }, answer);
     check(`presa, ${name}`, r, want);
     await p.close();
   }
+}
+
+// lingua: forzata dalla configurazione o presa da Home Assistant; i nomi predefiniti seguono la lingua
+async function language({ b, mount, check }) {
+  for (const [name, cfg, lang, want] of [
+    ['automatica, inglese', {}, 'en', { casa: 'Home', stop: 'closed', grid: 'import' }],
+    ['automatica, italiano', {}, 'it', { casa: 'Casa', stop: 'chiusa', grid: 'prelievo' }],
+    ['forzata italiano', { lingua: 'it' }, 'en', { casa: 'Casa', stop: 'chiusa', grid: 'prelievo' }],
+    ['nome scelto resta', { nomi: { casa: 'Villa' } }, 'en', { casa: 'Villa', stop: 'closed', grid: 'import' }],
+  ]) {
+    const full = { entities: { casa_potenza: 'sensor.h', acqua_valvola: 'switch.v', acqua_portata: 'sensor.q', rete_potenza: 'sensor.g' }, ...cfg };
+    const states = { 'sensor.h': st('1', { unit_of_measurement: 'kW' }), 'switch.v': st('off'), 'sensor.q': st('0', { unit_of_measurement: 'L/min' }), 'sensor.g': st('0.5', { unit_of_measurement: 'kW' }) };
+    const { p } = await mount(b, full, states, lang);
+    const r = await p.evaluate(() => {
+      const sr = window.card.shadowRoot;
+      const t = (id) => sr.getElementById(id).textContent;
+      return { casa: t('n-casa'), stop: t('t-mvalve'), grid: t('t-grid-dir') };
+    });
+    check(`lingua, ${name}`, r, want);
+    await p.close();
+  }
+}
+
+// tastiera: Invio su un elemento apre il dettaglio dell'entità; il tabindex c'è solo sugli elementi che si possono toccare
+async function keyboard({ b, mount, check }) {
+  const { p } = await mount(b, { entities: { casa_potenza: 'sensor.h' } }, { 'sensor.h': st('1', { unit_of_measurement: 'kW' }) });
+  const r = await p.evaluate(() => {
+    const sr = window.card.shadowRoot;
+    let info = null;
+    window.card.addEventListener('hass-more-info', (e) => (info = e.detail.entityId));
+    const g = sr.getElementById('g-casa');
+    g.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+    return { tabindex: g.getAttribute('tabindex'), role: g.getAttribute('role'), info };
+  });
+  check('tastiera', r, { tabindex: '0', role: 'button', info: 'sensor.h' });
+  await p.close();
+}
+
+// ogni nome, colore e scala di temperatura deve avere il suo campo nell'editor, altrimenti verrebbe perso al salvataggio
+async function editorFields({ b, mount, check }) {
+  const { p } = await mount(b, { entities: {} }, {});
+  const r = await p.evaluate(() => {
+    const fields = new Set(PDC_GROUPS.flatMap((g) => g[3]).concat(PDC_SECTIONS.flatMap((s) => s[3])));
+    return {
+      nomi: Object.keys(PDC_NOMI).filter((k) => !fields.has('nome_' + k)),
+      colori: PDC_COLORI.filter((k) => !fields.has('colore_' + k)),
+      temperature: PDC_TEMPS.filter((k) => !fields.has('tmin_' + k) || !fields.has('tmax_' + k) || !fields.has('tcolora_' + k)),
+    };
+  });
+  check('campi mancanti nell’editor', r, { nomi: [], colori: [], temperature: [] });
+  await p.close();
 }
 
 // ogni entità con un campo nell'editor deve stare in un gruppo, una volta sola
@@ -59,4 +117,61 @@ async function everyEntityInEditor({ b, mount, check }) {
   await p.close();
 }
 
-module.exports = [skipUpdates, toggles, everyEntityInEditor];
+// colori: solo colori veri (niente url() o altro CSS); sentina senza sensore di potenza: conta il momento del cambio,
+// non un orologio del dispositivo che può essere sballato
+async function colorsAndSump({ b, mount, check }) {
+  for (const [name, color, want] of [['colore valido', '#12ab34', '#12ab34'], ['url bloccato', 'url(http://esempio.invalid/x)', ''], ['codice CSS bloccato', '#fff; background: blue', '']]) {
+    const { p } = await mount(b, { entities: { casa_potenza: 'sensor.h' }, colori: { casa: color } }, { 'sensor.h': st('1', { unit_of_measurement: 'kW' }) });
+    const r = await p.evaluate(() => {
+      const v = window.card.shadowRoot.getElementById('g-casa').style.getPropertyValue('--c');
+      return v === '#12ab34' || /url|;/.test(v) ? v : '';
+    });
+    check(`colori, ${name}`, r, want);
+    await p.close();
+  }
+  const minutes = (m) => new Date(Date.now() + m * 60000).toISOString();
+  for (const [name, changed, want] of [['cambiato da poco', minutes(-0.2), 'in funzione'], ['cambiato da tempo', minutes(-10), 'ferma'], ['orologio sballato', minutes(10), 'ferma']]) {
+    const states = { 'sensor.e': { state: '1', attributes: { unit_of_measurement: 'kWh' }, last_changed: changed } };
+    const { p } = await mount(b, { entities: { sentina_energia: 'sensor.e' } }, states);
+    check(`sentina, ${name}`, await p.evaluate(() => window.card.shadowRoot.getElementById('t-sent').textContent), want);
+    await p.close();
+  }
+}
+
+// editor in inglese: ogni etichetta, titolo e voce di menu italiana ha la sua traduzione, e l'editor segue la lingua di Home Assistant
+async function editorEnglish({ b, mount, check }) {
+  const { p } = await mount(b, { entities: {} }, {});
+  const r = await p.evaluate(() => {
+    const labelled = Object.keys(PDC_LABELS);
+    const optionLabels = Object.values(PDC_FIELD_SELECTORS).filter((s) => s.select).flatMap((s) => s.select.options.map((o) => o.label));
+    const keep = ['Italiano', 'English', 'L/min', 'L/h', 'm³/h', 'gal/h'];
+    const missing = {
+      labels: labelled.filter((k) => !PDC_ED_EN.labels[k]),
+      groups: PDC_GROUPS.map((g) => g[0]).filter((k) => !PDC_ED_EN.groups[k]),
+      sections: PDC_SECTIONS.map((s) => s[0]).filter((k) => !PDC_ED_EN.sections[k]),
+      options: optionLabels.filter((l) => !keep.includes(l) && !PDC_ED_EN.options[l]),
+    };
+    if (!customElements.get('ha-form')) customElements.define('ha-form', class extends HTMLElement {});
+    const out = {};
+    for (const lang of ['en', 'it']) {
+      const ed = document.createElement('pdc-flow-card-editor');
+      document.body.appendChild(ed);
+      ed.setConfig({ type: 'custom:pdc-flow-card', entities: {} });
+      ed.hass = { states: {}, language: lang };
+      const f = ed.querySelector('ha-form');
+      out[lang] = {
+        sections: f.schema.filter((x) => x.type === 'expandable').map((x) => x.title),
+        label: f.computeLabel({ name: 'fv_potenza' }),
+        helper: f.computeHelper({ name: 'nome_casa' }),
+        unit: f.schema.flatMap((s) => (s.schema || []).flatMap((g) => g.schema || [])).find((x) => x.name === 'acqua_portata_unita').selector.select.options[0].label,
+      };
+    }
+    return { missing, out };
+  });
+  check('editor: traduzioni mancanti', r.missing, { labels: [], groups: [], sections: [], options: [] });
+  check('editor in inglese', r.out.en, { sections: ['Energy', 'Heat pump and heating', 'Domestic water'], label: 'Power produced (total)', helper: 'Leave empty to show no text', unit: 'Automatic (from the sensor)' });
+  check('editor in italiano', r.out.it, { sections: ['Energia', 'Pompa di calore e impianto', 'Acqua sanitaria'], label: 'Potenza prodotta (totale)', helper: 'Lascia vuoto per non mostrare nessuna scritta', unit: 'Automatica (dal sensore)' });
+  await p.close();
+}
+
+module.exports = [skipUpdates, toggles, language, keyboard, editorFields, everyEntityInEditor, colorsAndSump, editorEnglish];

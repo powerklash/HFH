@@ -10,8 +10,16 @@ try { execFileSync(process.execPath, ['--check', path.join(ROOT, 'pdc-flow-card.
 catch { ok = false; console.log('sintassi: ERRORE'); }
 const m = fs.readFileSync(path.join(ROOT, 'pdc-flow-card.js'), 'utf8').match(/PDC_VERSION = '([^']+)'/);
 console.log('versione:', m ? m[1] : '?');
+// la prima voce del CHANGELOG deve essere la versione della card (si dimentica facilmente aumentando una e non l'altra)
+const log = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').match(/^## v(\S+)/m);
+if (!m || !log || m[1] !== log[1]) { ok = false; console.log(`versione: ERRORE, PDC_VERSION ${m ? m[1] : '?'} e prima voce del CHANGELOG ${log ? log[1] : '?'} non coincidono`); }
+else console.log('versione e CHANGELOG: ok');
 const listFile = path.join(__dirname, 'private', 'parole-private.txt');
-if (!fs.existsSync(listFile)) { console.log('ATTENZIONE: manca dev/private/parole-private.txt, controllo privacy saltato'); process.exit(ok ? 0 : 1); }
+if (!fs.existsSync(listFile)) {
+  // la lista delle parole è privata (ignorata da git): su GitHub non c'è, il controllo vale solo sul computer di chi sviluppa
+  console.log(`${process.env.CI ? '::notice::' : ''}ATTENZIONE: manca dev/private/parole-private.txt, controllo privacy saltato`);
+  process.exit(ok ? 0 : 1);
+}
 const words = fs.readFileSync(listFile, 'utf8').split(/\r?\n/).map((w) => w.trim()).filter((w) => w && !w.startsWith('#'));
 const files = ['pdc-flow-card.js', 'README.md', 'CHANGELOG.md', 'CLAUDE.md', 'hacs.json', '.github/FUNDING.yml'];
 for (const d of ['dev']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (/\.(js|html|json|md)$/.test(f)) files.push(d + '/' + f);

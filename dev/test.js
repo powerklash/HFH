@@ -19,18 +19,18 @@ const EXPECT = {
   pioggia: { text: { 't-sent': '380 W' }, show: ['fv-rain', 'fv-cloud'], hide: ['fv-snow'], on: ['ws'], off: [] },
 };
 
-async function mount(b, cfg, st) {
+async function mount(b, cfg, st, lang = 'it') {
   const p = await b.newPage({ timezoneId: 'Europe/Rome' });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(PAGE);
-  await p.evaluate(({ cfg, st }) => {
+  await p.evaluate(({ cfg, st, lang }) => {
     const card = document.createElement('pdc-flow-card');
     card.setConfig({ type: 'custom:pdc-flow-card', ...cfg });
     document.getElementById('box').appendChild(card);
-    card.hass = { states: st, locale: { language: 'it' } };
+    card.hass = { states: st, language: lang, locale: { language: lang } };
     window.card = card;
-  }, { cfg, st });
+  }, { cfg, st, lang });
   return { p, errors };
 }
 

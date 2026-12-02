@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.36.0
+### Novità
+- **Lingua** (`lingua: it` o `en`): nomi predefiniti e testi della card (stati, modalità, conferme) in italiano o in inglese. Senza l'opzione la card segue la lingua di Home Assistant: italiano se è italiano, inglese negli altri casi. **Attenzione:** con Home Assistant in inglese i testi diventano inglesi; per mantenere l'italiano aggiungere `lingua: it`.
+- **Editor visuale in inglese**: etichette, titoli dei gruppi, testi di aiuto e voci dei menu seguono la lingua di Home Assistant (italiano o inglese).
+- **Conferma delle prese in un riquadro "Sì / No" dentro la card** (con `conferma_prese: true`): sostituisce la finestra del browser, che non è affidabile nelle app per telefono.
+- **Tastiera**: gli elementi che si toccano si raggiungono con Tab e si attivano con Invio o Spazio.
+- **Dashboard a sezioni**: la card occupa tutta la larghezza (`getGridOptions`).
+### Modifiche
+- Fuori dallo schermo le animazioni si fermano (meno lavoro e meno batteria).
+- Con `casa_temperatura` impostata il nome della casa non compare più: si sovrapponeva alla temperatura.
+- La pompa sentina, senza sensore di potenza, non dipende più dall'orologio del dispositivo.
+- Un colore non valido in `colori:` (per esempio con `url(...)`) viene ignorato; un sensore di potenza con un'unità diversa da W, kW o MW produce un avviso in console (il valore resta letto come kW).
+- Le icone che non si caricano al primo tentativo vengono richieste di nuovo; i litri di oggi si ricalcolano quando cambia la configurazione; il titolo della card non passa più dal testo HTML.
+- Strumenti di sviluppo: ESLint e 58 verifiche nel browser (`npm test`), controllo che il CHANGELOG coincida con la versione, azioni GitHub fissate per commit e Dependabot.
+
+*English* — New: `lingua: it|en` (card texts and default names in Italian or English; by default it follows the Home Assistant language, so with an English Home Assistant the texts become English: add `lingua: it` to keep Italian); the visual editor (labels, group titles, help texts, dropdown entries) follows the Home Assistant language; socket confirmation is now a "Yes / No" box inside the card (the browser dialog is unreliable in phone apps); keyboard access (Tab, Enter, Space); full width in sections dashboards. Changed: animations pause when the card is off screen; with `casa_temperatura` set the house name is hidden (they overlapped); the sump pump no longer depends on the device clock; invalid colours are ignored and non-power units log a warning; failed icons are retried; "today" litres reset with the configuration; the title no longer goes through HTML. Development: ESLint and 58 browser checks, CHANGELOG/version check, pinned GitHub Actions and Dependabot.
+
 ## v0.35.0
 ### Novità
 - **Conferma per le prese** (`conferma_prese: true`, al primo livello): chiede conferma prima di accendere o spegnere. Disponibile anche nell'editor.
