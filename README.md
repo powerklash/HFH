@@ -220,6 +220,12 @@ acqua_portata_unita: L/h
 
 Nella console del browser (F12) compare `PDC-FLOW-CARD v<versione>`.
 
+### Sostieni il progetto
+
+La card è gratuita e la sviluppo nel tempo libero. Se ti è utile e vuoi ringraziarmi, puoi offrirmi un caffè:
+☕ [buymeacoffee.com/powerklash](https://buymeacoffee.com/powerklash) (anche dal pulsante **Sponsor** in alto in questa pagina).
+Una stella ⭐ al repository o una segnalazione di un problema aiutano altrettanto.
+
 ---
 
 ## English
@@ -364,3 +370,9 @@ In the visual editor use **Aggiungi utenza elettrica** (add electrical load). Ke
 #### Check the version
 
 The browser console (F12) shows `PDC-FLOW-CARD v<version>`.
+
+### Support the project
+
+The card is free and I build it in my spare time. If you find it useful and want to say thanks, you can buy me a coffee:
+☕ [buymeacoffee.com/powerklash](https://buymeacoffee.com/powerklash) (also from the **Sponsor** button at the top of this page).
+A star ⭐ on the repository or a bug report helps just as much.
