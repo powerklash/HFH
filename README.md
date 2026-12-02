@@ -22,8 +22,9 @@ Card per la dashboard di Home Assistant che disegna in modo animato l'energia di
   - Quando il fotovoltaico non produce, il pannello diventa più piccolo, gli inverter spariscono e al posto del sole compare la luna (di notte) o una nuvola (di giorno, con il brutto tempo).
 - **Impianto:**
   - pompa di calore con potenza, modalità e un'icona della funzione attiva (riscaldamento, raffrescamento, acqua sanitaria);
-  - valvola a 3 vie, bollitore, accumulo, circolatore e pavimento, con mandata, ritorno e setpoint;
-  - temperatura e umidità del locale caldaia, tra pompa di calore e bollitore.
+  - valvola a 3 vie, bollitore, accumulo e circolatore, con mandata, ritorno e setpoint;
+  - pavimento: una colonna a sinistra con le temperature di mandata e ritorno e, se le imposti, l'elenco delle stanze (fino a 10), ognuna con il suo sensore: pallino colorato, nome e valore. Senza stanze resta il riquadro con la serpentina;
+  - temperatura e umidità del locale caldaia, sotto l'accumulo.
 - **Acqua sanitaria:**
   - la linea parte da un piccolo cerchio con la goccia, poi contatore (L/min, litri di oggi, totale e valvola aperta/chiusa, tutto dentro il contatore), puffer, autoclave e rubinetto, centrati sulla stessa linea; la pompa del ricircolo è sotto il bollitore;
   - il contatore riempie il puffer; dal puffer al rubinetto l'acqua scorre quando l'autoclave è in funzione;
@@ -127,7 +128,7 @@ entities:
 | `allarme` | allarme (`alarm_control_panel`): scudo al centro del tetto della casa, con l'icona dell'entità o quella di HA per lo stato; verde inserito, grigio disinserito, arancione in attesa, rosso lampeggiante scattato |
 | `cancello_stato`, `cancello_luce` | cancello sotto la casa: aperto (arancione, `on`/`open`) o chiuso (grigio), con la lampada accesa o spenta (nome con `nomi: cancello`, colore fisso con `colori: cancello`) |
 | `tettoia_prese`, `ingresso_prese` | prese di corrente della tettoia (a sinistra) e dell'ingresso (a destra), sotto il cancello e allineate al fondo della batteria: **toccando il pulsante si accende o spegne la presa**; giallo acceso, grigio spento (nomi con `nomi: tettoia` e `nomi: ingresso`, colore con `colori: prese`) |
-| `locale_temperatura`, `locale_umidita` | temperatura e umidità del locale caldaia, tra pompa di calore e bollitore (nome con `nomi: locale`, colori con `temperature: locale`) |
+| `locale_temperatura`, `locale_umidita` | temperatura e umidità del locale caldaia, sotto l'accumulo (nome con `nomi: locale`, colori con `temperature: locale`) |
 | `pdc_potenza` | potenza della pompa di calore (anche una lista di sensori, che vengono sommati) |
 | `riscaldamento`, `raffrescamento` | modalità attiva della pompa di calore |
 | `acs_potenza` oppure `acs_attiva` | potenza del ciclo acqua calda, oppure un'entità on/off |
@@ -135,7 +136,7 @@ entities:
 | `acs_temperatura`, `acs_setpoint` | temperatura e setpoint del bollitore |
 | `accumulo_temperatura`, `accumulo_ingresso`, `accumulo_setpoint` | temperatura, ingresso e setpoint dell'accumulo |
 | `circolatore` | circolatore del pavimento |
-| `pavimento_mandata`, `pavimento_ritorno` | temperature del pavimento |
+| `pavimento_mandata`, `pavimento_ritorno` | temperature del pavimento, sotto il titolo della colonna |
 | `acqua_valvola` | valvola dell'acqua (on = aperta); con il contatore, lo stato compare dentro il contatore |
 | `acqua_portata` | portata istantanea |
 | `acqua_totale` oppure `acqua_oggi` | contatore totale (mostrato dentro il contatore; i litri di oggi vengono calcolati dalle statistiche) oppure litri del giorno |
@@ -177,6 +178,26 @@ utenze:
   - `soglia` cambia il limite.
 - Senza `nome` si usa il nome dell'entità; senza `icona` si usa quella dell'entità.
 - Si possono incollare anche le voci `individual` di power-flow-card-plus. Vengono riconosciute `name`, `icon`, `color`, `display_zero: false` e `display_zero_tolerance`.
+
+#### Stanze (temperature nel pavimento)
+
+Il riquadro del pavimento diventa una colonna a sinistra con l'elenco delle stanze, fino a 10. Ogni riga ha un pallino colorato dalla temperatura, il nome e il valore; toccandola si apre l'entità.
+
+Nell'editor visuale ci sono i gruppi **Aggiungi stanza (temperatura nel pavimento)** e **Stanze (colori delle temperature)**. In YAML:
+
+```yaml
+stanze:
+  - entity: sensor.temperatura_soggiorno
+    nome: Soggiorno
+  - entity: sensor.temperatura_camera
+    nome: Camera
+temperature:
+  stanze: { colora: true, min: 16, max: 26 }   # colora anche il valore (il pallino è sempre colorato)
+```
+
+- Senza `nome` si usa il nome dell'entità; i nomi più lunghi di 11 caratteri vengono accorciati con "…".
+- Il pallino segue la scala di colori da celeste a rosso (predefinita 16–26 °C); il valore si colora solo con `colora: true`. Con `colori: stanze` il colore diventa fisso.
+- Senza stanze il pavimento resta il riquadro con la serpentina; senza pavimento (nessun circolatore, mandata, ritorno o stanza) il gruppo centrale si sposta a sinistra.
 
 #### Opzioni
 
@@ -246,8 +267,9 @@ A Home Assistant dashboard card that draws an animated view of the home's energy
   - When the solar panels produce nothing, the panel gets smaller, the inverters are hidden and the sun is replaced by the moon (at night) or a cloud (in the daytime, with bad weather).
 - **Heating system:**
   - heat pump with power, mode and an icon of the active function (heating, cooling, hot water);
-  - 3-way valve, hot water tank, buffer tank, circulator and underfloor heating, with flow, return and setpoints;
-  - temperature and humidity of the boiler room, between heat pump and hot water tank.
+  - 3-way valve, hot water tank, buffer tank and circulator, with flow, return and setpoints;
+  - underfloor heating: a column on the left with the flow and return temperatures and, if you set them, the list of rooms (up to 10), each with its own sensor: coloured dot, name and value. Without rooms the box with the coil is shown;
+  - temperature and humidity of the boiler room, below the buffer tank.
 - **Domestic water:**
   - the line starts from a small circle with a water drop, then water meter (L/min, today's litres, total and shut-off valve open/closed, all inside the meter), break tank, booster pump and tap, centred on the same line; the recirculation pump sits below the hot water tank;
   - the meter fills the break tank; water flows from the tank to the tap only while the booster pump is running;
@@ -301,7 +323,7 @@ See the YAML example in the Italian section above: the keys are the same.
 | `allarme` | alarm (`alarm_control_panel`): shield in the middle of the house roof, with the entity's icon or HA's icon for the state; green armed, grey disarmed, orange pending, flashing red triggered |
 | `cancello_stato`, `cancello_luce` | gate below the house: open (orange, `on`/`open`) or closed (grey), with the lamp on or off (label with `nomi: cancello`, fixed colour with `colori: cancello`) |
 | `tettoia_prese`, `ingresso_prese` | power sockets of the canopy (left) and the entrance (right), below the gate and aligned with the bottom of the battery: **tapping the button turns the socket on or off**; yellow on, grey off (labels with `nomi: tettoia` and `nomi: ingresso`, colour with `colori: prese`) |
-| `locale_temperatura`, `locale_umidita` | boiler room temperature and humidity, between heat pump and hot water tank (label with `nomi: locale`, colours with `temperature: locale`) |
+| `locale_temperatura`, `locale_umidita` | boiler room temperature and humidity, below the buffer tank (label with `nomi: locale`, colours with `temperature: locale`) |
 | `pdc_potenza` | heat pump power (also a list of sensors, which are added up) |
 | `riscaldamento`, `raffrescamento` | heating / cooling mode active |
 | `acs_potenza` or `acs_attiva` | hot-water cycle power, or an on/off entity |
@@ -309,7 +331,7 @@ See the YAML example in the Italian section above: the keys are the same.
 | `acs_temperatura`, `acs_setpoint` | hot water tank temperature and setpoint |
 | `accumulo_temperatura`, `accumulo_ingresso`, `accumulo_setpoint` | buffer tank temperature, inlet and setpoint |
 | `circolatore` | underfloor circulator |
-| `pavimento_mandata`, `pavimento_ritorno` | underfloor flow and return temperatures |
+| `pavimento_mandata`, `pavimento_ritorno` | underfloor flow and return temperatures, under the column title |
 | `acqua_valvola` | water valve (on = open); with a meter, its state is shown inside the meter |
 | `acqua_portata` | instant water flow |
 | `acqua_totale` or `acqua_oggi` | total meter (shown inside the meter; today's litres come from statistics) or litres of the day |
@@ -342,6 +364,26 @@ In the visual editor use **Aggiungi utenza elettrica** (add electrical load). Ke
   - other numbers: above 0;
   - states: when not "off" or "standby".
 - You can also paste the `individual` entries of power-flow-card-plus. The keys `name`, `icon`, `color`, `display_zero: false` and `display_zero_tolerance` are recognised.
+
+#### Rooms (`stanze`, temperatures in the underfloor heating)
+
+The underfloor box becomes a column on the left listing the rooms, up to 10. Each row has a dot coloured by the temperature, the name and the value; tap a row to open the entity.
+
+In the visual editor use **Aggiungi stanza (temperatura nel pavimento)** (add room) and **Stanze (colori delle temperature)** (room colours). In YAML:
+
+```yaml
+stanze:
+  - entity: sensor.living_room_temperature
+    nome: Living room
+  - entity: sensor.bedroom_temperature
+    nome: Bedroom
+temperature:
+  stanze: { colora: true, min: 16, max: 26 }   # also colours the value (the dot is always coloured)
+```
+
+- Without `nome` the entity's name is used; names longer than 11 characters are shortened with "…".
+- The dot follows the light blue to red scale (default 16–26 °C); the value is coloured only with `colora: true`. `colori: stanze` sets a fixed colour.
+- Without rooms the underfloor heating stays the box with the coil; without underfloor heating (no circulator, flow, return or room) the central group moves left.
 
 #### Options
 

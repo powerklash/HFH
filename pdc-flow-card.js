@@ -58,9 +58,13 @@
  *   batteria_inverti / rete_inverti: true   # facoltativo: segno opposto della potenza
  *   batteria_colora: true      # facoltativo: batteria da rosso (scarica) a verde (carica); batteria_min / batteria_max in %
  *   soglia_energia: 0          # facoltativo: kW sopra cui rete e batteria si animano (0 = qualsiasi valore)
+ *   stanze:                    # facoltativo: temperature delle stanze, elenco nella colonna del pavimento (fino a 10)
+ *     - entity: sensor.temperatura_soggiorno
+ *       nome: Soggiorno        # facoltativo (senza: il nome dell'entità)
+ *     (colore dei valori: temperature: stanze: { colora: true, min: 16, max: 26 }; colore fisso: colori: stanze)
  */
 
-const PDC_VERSION = '0.36.0';
+const PDC_VERSION = '0.37.0';
 
 // Nomi predefiniti dei componenti (sezione "nomi:"), in italiano e in inglese
 const PDC_NOMI_EN = {
@@ -180,7 +184,7 @@ function pdcLang(config, hass) {
 const PDC_COLORI = [
   'fotovoltaico', 'inverter', 'ups', 'batteria', 'rete_elettrica', 'casa', 'cancello', 'prese',
   'esterno', 'locale', 'pompa_di_calore', 'valvola_3_vie', 'mandata', 'ritorno', 'bollitore', 'accumulo',
-  'ingresso_accumulo', 'circolatore', 'pavimento', 'rete', 'acqua_fredda', 'stop', 'contatore', 'puffer',
+  'ingresso_accumulo', 'circolatore', 'pavimento', 'stanze', 'rete', 'acqua_fredda', 'stop', 'contatore', 'puffer',
   'autoclave', 'ricircolo', 'rubinetto', 'sentina',
 ];
 
@@ -254,7 +258,7 @@ const pdcDaCampi = (nome) => Object.fromEntries(PDC_ENTITY_KEYS.filter((k) => PD
 const PDC_MAIN_KEYS = PDC_ENTITY_KEYS.filter((k) => !PDC_ENERGY_KEYS.includes(k));
 
 const PDC_CONFIG_ORDER = [
-  'type', 'title', 'lingua', 'animazioni_sempre', 'demo', 'entities', 'utenze',
+  'type', 'title', 'lingua', 'animazioni_sempre', 'demo', 'entities', 'utenze', 'stanze',
   'fv_compatto', 'alba_tramonto', 'soglia_energia', 'batteria_inverti', 'rete_inverti', 'batteria_colora', 'batteria_min', 'batteria_max',
   'acs_litri', 'puffer_litri', 'conferma_prese', 'soglia_pdc', 'soglia_acs', 'temperature',
   'acqua_portata_unita', 'acqua_separata', 'puffer',
@@ -288,6 +292,12 @@ const PDC_DEMO_UTENZE = [
   { entity: 'sensor.pdc_esempio_u_autoclave', nome: 'Autoclave', icona: 'mdi:water-pump' },
   { entity: 'sensor.pdc_esempio_u_lavatrice', nome: 'Lavatrice', icona: 'mdi:washing-machine' },
 ];
+// Stanze dell'esempio (colonna del pavimento)
+const PDC_DEMO_STANZE = [['Soggiorno', 21.5], ['Cucina', 20.8], ['Camera', 19.6], ['Bagno', 23.1]].map(([nome, t], i) => {
+  const entity = `sensor.pdc_esempio_stanza_${i}`;
+  PDC_DEMO_STATES[entity] = { entity_id: entity, state: String(t), attributes: { unit_of_measurement: '°C' } };
+  return { entity, nome };
+});
 
 // Utenze elettriche: colori predefiniti, a rotazione
 const PDC_U_COLORS = ['#d0cc5b', '#964cb5', '#b54c9d', '#5bd0cc', '#e57373', '#81c784', '#64b5f6', '#ffb74d'];
@@ -356,6 +366,16 @@ function pdcUtenze(config) {
     }));
 }
 
+// Stanze nella colonna del pavimento: al massimo 10 (le altre si ignorano)
+const PDC_MAX_STANZE = 10;
+function pdcStanze(config) {
+  const list = Array.isArray(config.stanze) ? config.stanze : [];
+  return list
+    .filter((s) => s && typeof s === 'object' && s.entity)
+    .slice(0, PDC_MAX_STANZE)
+    .map((s) => ({ entity: String(s.entity), nome: s.nome !== undefined ? s.nome : s.name }));
+}
+
 const PDC_COL = {
   heat: '#ff7043',
   acs: '#ff5252',
@@ -394,8 +414,8 @@ function pdcCustomColor(v) {
 }
 
 // Temperature con scala colori propria (sezione "temperature:")
-const PDC_TEMPS = ['esterno', 'locale', 'mandata', 'ritorno', 'ingresso_accumulo', 'bollitore', 'accumulo', 'pavimento'];
-const PDC_TEMP_RANGE = { esterno: [-5, 35], locale: [10, 30] }; // le altre: 10–55 °C
+const PDC_TEMPS = ['esterno', 'locale', 'mandata', 'ritorno', 'ingresso_accumulo', 'bollitore', 'accumulo', 'pavimento', 'stanze'];
+const PDC_TEMP_RANGE = { esterno: [-5, 35], locale: [10, 30], stanze: [16, 26] }; // le altre: 10–55 °C
 
 // Colore in base alla temperatura: celeste (min) → viola → rosa → rosso (max)
 // Colore della batteria in base alla carica: rosso (min) → arancio → giallo → verde brillante (max)
@@ -416,23 +436,31 @@ function pdcTempColor(t, min = 10, max = 55) {
 
 // I tubi passano sotto i componenti: se un componente sparisce, la linea resta continua
 const PDC_FLOWS = {
-  // impianto
-  s1: 'M108 78 H200',
-  coil: 'M200 78 H372 A5 5 0 0 1 372 88 H290 A5 5 0 0 0 290 98 H372 A5 5 0 0 1 372 108 H258',
-  r2a: 'M258 108 H236',
-  r2b: 'M236 108 H206 A6 6 0 0 0 194 108 H108',
-  s3: 'M200 78 V196',
-  r3: 'M236 196 V108',
-  fs: 'M156 214 H82',
-  floor: 'M82 214 H32 A8 8 0 0 0 32 230 H68 A8 8 0 0 1 68 246 H32 A8 8 0 0 0 32 262 H82',
-  fr: 'M82 262 H156',
+  // impianto: a sinistra la colonna del pavimento (x 18-132); pompa di calore, valvola e accumulo sono nel gruppo "g-mid",
+  // che scorre di 132 a sinistra se la colonna non c'è (coil e r2a escono dal gruppo: vedi PDC_COIL e PDC_R2A)
+  s1: 'M240 78 H272',
+  coil: 'M272 78 H392 A5 5 0 0 1 392 88 H326 A5 5 0 0 0 326 98 H392 A5 5 0 0 1 392 108 H312',
+  r2a: 'M312 108 H300',
+  r2b: 'M300 108 H278 A6 6 0 0 0 266 108 H240',
+  s3: 'M272 78 V176',
+  r3: 'M300 176 V108',
+  fs: 'M228 198 H132',
+  // serpentina nel pavimento (solo senza stanze)
+  floor: 'M132 198 H36 A4.67 4.67 0 0 0 36 207.33 H114 A4.67 4.67 0 0 1 114 216.67 H36 A4.67 4.67 0 0 0 36 226 H132',
+  fr: 'M132 226 H228',
   // acqua (riga principale a 450; sotto, la seconda riga con la pompa sentina)
   wa: 'M54 436 H202',
   wb: 'M202 436 H331',
   wout: 'M331 436 H348',
   ws: 'M202 478 V504 Q202 512 194 512 H162',
-  whot: 'M331 230 V392',
+  whot: 'M358 170 V358',
 };
+// Serpentina nel bollitore e ritorno: partono dalla valvola, che si sposta di dx con il gruppo centrale
+const PDC_COIL = (dx) => PDC_FLOWS.coil.replace('M272 78', `M${272 + dx} 78`);
+const PDC_R2A = (dx) => `M312 108 H${300 + dx}`;
+// Il pavimento: titolo, temperature e righe delle stanze (altezza della colonna e delle righe)
+// (senza stanze il riquadro è basso e finisce a "bottom", dove passano i tubi del circuito)
+const PDC_FLOOR = { x: 18, y: 36, w: 114, rowH: 22, minH: 202, hdrT: 46, hdr: 24, pad: 8, bottom: 238, noRooms: 190 };
 // Linea della sentina quando il puffer non c'è: parte dalla linea dell'acqua
 const PDC_WS_NOPUFFER = 'M202 436 V504 Q202 512 194 512 H162';
 
@@ -633,29 +661,13 @@ const PDC_SVG = `
 ${PDC_SVG_ENERGY}
 <svg id="sv-m" x="0" y="0" width="420" height="540" viewBox="0 0 420 540">
   <defs>
-    <clipPath id="cp-boiler"><rect x="258" y="36" width="146" height="194" rx="24"/></clipPath>
-    <clipPath id="cp-accu"><rect x="156" y="196" width="88" height="80" rx="18"/></clipPath>
+    <clipPath id="cp-boiler"><rect x="312" y="36" width="92" height="134" rx="24"/></clipPath>
+    <clipPath id="cp-accu"><rect x="228" y="176" width="88" height="68" rx="16"/></clipPath>
     <clipPath id="cp-puffer"><rect x="182" y="394" width="40" height="84" rx="16"/></clipPath>
   </defs>
 
   <!-- ===== SEZIONE IMPIANTO ===== -->
   <text x="18" y="24" class="sec" id="n-sezione_impianto">IMPIANTO</text>
-  <!-- Locale caldaia: nome, temperatura e umidità tra pompa di calore e bollitore, sopra la mandata -->
-  <g id="g-locale" class="clickable hidden" data-key="locale_temperatura|locale_umidita">
-    <text x="183" y="36" class="lbl c xs" id="n-locale">Locale caldaia</text>
-    <g id="lc-t">
-      <g transform="translate(127.3 35.55) scale(0.55)">
-        <path class="ico" d="M21.5 22.5 V11.5 a2.5 2.5 0 0 1 5 0 V22.5 a4.5 4.5 0 1 1 -5 0 Z"/>
-        <circle class="ico-fill" cx="24" cy="26.5" r="2"/>
-      </g>
-      <text x="146" y="51" class="tv" id="t-loc-t">—</text>
-    </g>
-    <g id="lc-h">
-      <path class="hdrop" d="M196 40 C198.6 43 200 45.2 200 47.6 A4 4 0 0 1 192 47.6 C192 45.2 193.4 43 196 40 Z"/>
-      <text x="203" y="51" class="tv" id="t-loc-h">—</text>
-    </g>
-  </g>
-
   <g id="g-ext" class="clickable" data-key="temperatura_esterna" transform="translate(140 -3)">
     <path class="ico" d="M21.5 22.5 V11.5 a2.5 2.5 0 0 1 5 0 V22.5 a4.5 4.5 0 1 1 -5 0 Z"/>
     <circle class="ico-fill" cx="24" cy="26.5" r="2"/>
@@ -665,107 +677,133 @@ ${PDC_SVG_ENERGY}
 
   <line class="div" id="div-a" x1="18" y1="316" x2="406" y2="316"/>
 
-  <!-- Bollitore -->
+  <!-- Bollitore (ridotto): la serpentina in alto, i testi in basso -->
   <g id="g-boiler" class="clickable" data-key="acs_temperatura|acs_livello">
-    <rect class="tank" x="258" y="36" width="146" height="194" rx="24"/>
-    <rect id="fill-boiler" class="fill" clip-path="url(#cp-boiler)" x="258" y="230" width="146" height="0"/>
-    <rect class="tank-o" x="258" y="36" width="146" height="194" rx="24"/>
-    <text x="331" y="172" class="big c" id="t-boiler">—</text>
-    <text x="331" y="189" class="lbl c sm" id="n-bollitore">Bollitore</text>
-    <text x="331" y="66" class="lbl c sm hidden" id="t-boil-l"></text>
+    <rect class="tank" x="312" y="36" width="92" height="134" rx="24"/>
+    <rect id="fill-boiler" class="fill" clip-path="url(#cp-boiler)" x="312" y="170" width="92" height="0"/>
+    <rect class="tank-o" x="312" y="36" width="92" height="134" rx="24"/>
+    <text x="358" y="140" class="big c" id="t-boiler">—</text>
+    <text x="358" y="154" class="lbl c sm" id="n-bollitore">Bollitore</text>
+    <text x="358" y="66" class="lbl c sm hidden" id="t-boil-l"></text>
   </g>
   <g id="g-boil-sp" class="clickable" data-key="acs_setpoint">
-    <text x="331" y="205" class="lbl c xs"><tspan id="n-setpoint">setpoint</tspan><tspan dx="4" id="t-boil-sp">—</tspan></text>
+    <text x="358" y="166" class="lbl c xs"><tspan id="n-setpoint">setpoint</tspan><tspan dx="4" id="t-boil-sp">—</tspan></text>
   </g>
 
-  <!-- Accumulo -->
-  <g id="g-accu" class="clickable" data-key="accumulo_temperatura">
-    <rect class="tank" x="156" y="196" width="88" height="80" rx="18"/>
-    <rect id="fill-accu" class="fill" clip-path="url(#cp-accu)" x="156" y="276" width="88" height="0"/>
-    <rect class="tank-o" x="156" y="196" width="88" height="80" rx="18"/>
-    <text x="200" y="241" class="big c" id="t-accu">—</text>
-    <text x="200" y="258" class="lbl c sm" id="n-accumulo">Accumulo</text>
-  </g>
-  <g id="g-accu-sp" class="clickable" data-key="accumulo_setpoint">
-    <text x="200" y="271" class="lbl c xs"><tspan id="n-setpoint2">setpoint</tspan><tspan dx="4" id="t-accu-sp">—</tspan></text>
-  </g>
-
-  <!-- Pavimento -->
+  <!-- Pavimento: colonna a sinistra con titolo, temperature e stanze (altezza e posizione in _updateLayout) -->
+  <g id="g-col">
   <g id="g-floor" class="clickable" data-key="pavimento_mandata|pavimento_ritorno|circolatore">
-    <rect class="tank" x="18" y="196" width="64" height="80" rx="10"/>
-    <rect class="tank-o" x="18" y="196" width="64" height="80" rx="10"/>
+    <rect id="floor-box" class="tank" x="18" y="36" width="114" height="202" rx="10"/>
+    <rect id="floor-out" class="tank-o" x="18" y="36" width="114" height="202" rx="10"/>
+    <path class="ico" stroke-linecap="round" d="M28 44 H38 A3 3 0 0 1 38 50 H28 A3 3 0 0 0 28 56 H38"/>
   </g>
-  <text x="50" y="189" class="lbl c" id="n-pavimento">Pavimento</text>
+  <text x="46" y="51" class="lbl sm" id="n-pavimento">Pavimento</text>
   <g id="g-ftemps" class="clickable" data-key="pavimento_mandata|pavimento_ritorno">
-    <text x="50" y="292" class="c"><tspan id="t-fm" class="tv">—</tspan><tspan class="lbl"> / </tspan><tspan id="t-fr" class="tv">—</tspan></text>
-    <text x="50" y="305" class="lbl c xs" id="n-pav_mr">mandata / ritorno</text>
+    <text x="28" y="65"><tspan id="t-fm" class="tv">—</tspan><tspan class="lbl"> / </tspan><tspan id="t-fr" class="tv">—</tspan></text>
+    <text x="28" y="76" class="lbl xs" id="n-pav_mr">mandata / ritorno</text>
+  </g>
+  </g>
+  ${pdcFlow('floor')}
+  <g id="g-stanze"></g>
+
+  <!-- Gruppo centrale: pompa di calore, valvola, accumulo e locale; senza la colonna del pavimento scorre a sinistra -->
+  <g id="g-mid">
+    <!-- Locale caldaia: nome, temperatura e umidità, sotto l'accumulo -->
+    <g id="g-locale" class="clickable hidden" data-key="locale_temperatura|locale_umidita">
+      <text x="272" y="276" class="lbl c xs" id="n-locale">Locale caldaia</text>
+      <g id="lc-t">
+        <g transform="translate(216.3 275.55) scale(0.55)">
+          <path class="ico" d="M21.5 22.5 V11.5 a2.5 2.5 0 0 1 5 0 V22.5 a4.5 4.5 0 1 1 -5 0 Z"/>
+          <circle class="ico-fill" cx="24" cy="26.5" r="2"/>
+        </g>
+        <text x="235" y="291" class="tv" id="t-loc-t">—</text>
+      </g>
+      <g id="lc-h">
+        <path class="hdrop" d="M285 280 C287.6 283 289 285.2 289 287.6 A4 4 0 0 1 281 287.6 C281 285.2 282.4 283 285 280 Z"/>
+        <text x="292" y="291" class="tv" id="t-loc-h">—</text>
+      </g>
+    </g>
+
+    <!-- Accumulo -->
+    <g id="g-accu" class="clickable" data-key="accumulo_temperatura">
+      <rect class="tank" x="228" y="176" width="88" height="68" rx="16"/>
+      <rect id="fill-accu" class="fill" clip-path="url(#cp-accu)" x="228" y="244" width="88" height="0"/>
+      <rect class="tank-o" x="228" y="176" width="88" height="68" rx="16"/>
+      <text x="272" y="206" class="big c" id="t-accu">—</text>
+      <text x="272" y="220" class="lbl c sm" id="n-accumulo">Accumulo</text>
+    </g>
+    <g id="g-accu-sp" class="clickable" data-key="accumulo_setpoint">
+      <text x="272" y="232" class="lbl c xs"><tspan id="n-setpoint2">setpoint</tspan><tspan dx="4" id="t-accu-sp">—</tspan></text>
+    </g>
+
+    <!-- Tubi -->
+    ${pdcFlow('s1')}
+    ${pdcFlow('r2b')}
+    ${pdcFlow('s3')}
+    ${pdcFlow('r3')}
+    <circle id="jn" class="jn" cx="300" cy="108" r="3.2"/>
+
+    <!-- Pompa di calore (ridotta) -->
+    <g id="g-pdc" class="clickable" data-key="pdc_potenza">
+      <rect class="box" x="150" y="36" width="90" height="84" rx="12"/>
+      <g transform="translate(172 80) scale(.6) translate(-63 -90)">
+        <circle class="ring" cx="63" cy="90" r="28"/>
+        <g class="fan">
+          <path class="blade" d="${PDC_BLADE}"/>
+          <path class="blade" d="${PDC_BLADE}" transform="rotate(120 63 90)"/>
+          <path class="blade" d="${PDC_BLADE}" transform="rotate(240 63 90)"/>
+        </g>
+        <circle class="hub" cx="63" cy="90" r="4"/>
+      </g>
+      <!-- icona della funzione attiva: riscaldamento, raffrescamento, acqua sanitaria -->
+      <path class="pmi" id="pm-heat" transform="translate(229 63)" d="M0.6 -7 C1.2 -4 4.4 -2.4 4.4 1.8 A4.4 4.6 0 0 1 -4.4 1.8 C-4.4 -1 -2.6 -2.2 -2.1 -4.4 C-1.3 -2.7 -0.6 -2.2 0 -2 C0.7 -3.8 0.4 -5.4 0.6 -7 Z"/>
+      <path class="pms" id="pm-cool" transform="translate(229 63)" d="M0 -7 V7 M-6.1 -3.5 L6.1 3.5 M-6.1 3.5 L6.1 -3.5 M-2 -6 L0 -4 L2 -6 M-2 6 L0 4 L2 6 M-6.2 -1.2 L-3.5 -2 L-4.2 -4.6 M6.2 1.2 L3.5 2 L4.2 4.6 M-6.2 1.2 L-3.5 2 L-4.2 4.6 M6.2 -1.2 L3.5 -2 L4.2 -4.6"/>
+      <path class="pmi" id="pm-acs" transform="translate(229 63)" d="M0 -7 C2.6 -3.4 4.6 -0.8 4.6 2.2 A4.6 4.6 0 0 1 -4.6 2.2 C-4.6 -0.8 -2.6 -3.4 0 -7 Z"/>
+      <line class="leg" x1="162" y1="121" x2="162" y2="127"/>
+      <line class="leg" x1="228" y1="121" x2="228" y2="127"/>
+      <text x="195" y="51" class="lbl c sm" id="n-pompa_di_calore">Pompa di calore</text>
+      <text x="214" y="84" class="val c" id="t-pdc-pow">—</text>
+      <text x="195" y="111" class="lbl c xs" id="t-pdc-mode">—</text>
+    </g>
+
+    <!-- Valvola 3 vie -->
+    <g id="g-v3v" class="clickable" data-key="acs_potenza|acs_attiva">
+      <path id="v-in" class="vt" d="M261 72 V84 L272 78 Z"/>
+      <path id="v-acs" class="vt" d="M283 72 V84 L272 78 Z"/>
+      <path id="v-imp" class="vt" d="M266 89 H278 L272 78 Z"/>
+    </g>
+    <text x="284" y="97" class="lbl xs" id="n-valvola_3_vie">3 vie</text>
+
+    <!-- Temperature sotto la pompa di calore e davanti all'accumulo -->
+    <text x="195" y="137" class="c" id="g-mand-lbl"><tspan class="lbl" id="n-mandata">mandata </tspan><tspan id="t-mand" class="tv">—</tspan></text>
+    <text x="195" y="149" class="c" id="g-rit-lbl"><tspan class="lbl" id="n-ritorno">ritorno </tspan><tspan id="t-rit" class="tv">—</tspan></text>
+    <g id="g-accu-in" class="clickable" data-key="accumulo_ingresso">
+      <text x="266" y="167" class="e"><tspan class="lbl xs" id="n-ingresso_accumulo">ingresso </tspan><tspan id="t-accu-in" class="tv">—</tspan></text>
+    </g>
   </g>
 
-  <!-- Tubi impianto -->
-  ${pdcFlow('s1')}
+  <!-- Tubi da e verso il bollitore (partono dalla valvola, che può spostarsi) -->
   ${pdcFlow('coil')}
   ${pdcFlow('r2a')}
-  ${pdcFlow('r2b')}
-  ${pdcFlow('s3')}
-  ${pdcFlow('r3')}
+
+  <!-- Circuito del pavimento: dall'accumulo alla colonna a sinistra -->
   ${pdcFlow('fs')}
-  ${pdcFlow('floor')}
   ${pdcFlow('fr')}
-  <circle id="jn" class="jn" cx="236" cy="108" r="3.2"/>
-
-  <!-- Pompa di calore -->
-  <g id="g-pdc" class="clickable" data-key="pdc_potenza">
-    <rect class="box" x="18" y="36" width="90" height="124" rx="12"/>
-    <circle class="ring" cx="63" cy="90" r="28"/>
-    <g class="fan">
-      <path class="blade" d="${PDC_BLADE}"/>
-      <path class="blade" d="${PDC_BLADE}" transform="rotate(120 63 90)"/>
-      <path class="blade" d="${PDC_BLADE}" transform="rotate(240 63 90)"/>
-    </g>
-    <circle class="hub" cx="63" cy="90" r="4"/>
-    <!-- icona della funzione attiva: riscaldamento, raffrescamento, acqua sanitaria -->
-    <path class="pmi" id="pm-heat" transform="translate(98 64)" d="M0.6 -7 C1.2 -4 4.4 -2.4 4.4 1.8 A4.4 4.6 0 0 1 -4.4 1.8 C-4.4 -1 -2.6 -2.2 -2.1 -4.4 C-1.3 -2.7 -0.6 -2.2 0 -2 C0.7 -3.8 0.4 -5.4 0.6 -7 Z"/>
-    <path class="pms" id="pm-cool" transform="translate(98 64)" d="M0 -7 V7 M-6.1 -3.5 L6.1 3.5 M-6.1 3.5 L6.1 -3.5 M-2 -6 L0 -4 L2 -6 M-2 6 L0 4 L2 6 M-6.2 -1.2 L-3.5 -2 L-4.2 -4.6 M6.2 1.2 L3.5 2 L4.2 4.6 M-6.2 1.2 L-3.5 2 L-4.2 4.6 M6.2 -1.2 L3.5 -2 L4.2 -4.6"/>
-    <path class="pmi" id="pm-acs" transform="translate(98 64)" d="M0 -7 C2.6 -3.4 4.6 -0.8 4.6 2.2 A4.6 4.6 0 0 1 -4.6 2.2 C-4.6 -0.8 -2.6 -3.4 0 -7 Z"/>
-    <line class="leg" x1="30" y1="161" x2="30" y2="167"/>
-    <line class="leg" x1="96" y1="161" x2="96" y2="167"/>
-    <text x="63" y="51" class="lbl c sm" id="n-pompa_di_calore">Pompa di calore</text>
-    <text x="63" y="138" class="val c" id="t-pdc-pow">—</text>
-    <text x="63" y="152" class="lbl c xs" id="t-pdc-mode">—</text>
-  </g>
-
-  <!-- Valvola 3 vie -->
-  <g id="g-v3v" class="clickable" data-key="acs_potenza|acs_attiva">
-    <path id="v-in" class="vt" d="M189 72 V84 L200 78 Z"/>
-    <path id="v-acs" class="vt" d="M211 72 V84 L200 78 Z"/>
-    <path id="v-imp" class="vt" d="M194 89 H206 L200 78 Z"/>
-  </g>
-  <text x="187" y="99" class="lbl e xs" id="n-valvola_3_vie">3 vie</text>
-
-  <!-- Circolatore pavimento -->
   <g id="g-pump" class="pump clickable" data-key="circolatore">
-    <circle class="pring" cx="121" cy="214" r="11"/>
-    <path class="ptri" d="M126 208 L114 214 L126 220 Z"/>
+    <circle class="pring" cx="180" cy="198" r="9"/>
+    <path class="ptri" d="M184 193 L174 198 L184 203 Z"/>
   </g>
-  <text x="121" y="240" class="lbl c xs" id="n-circolatore">Circolatore</text>
-
-  <!-- Temperature sulle linee -->
-  <text x="148" y="70" class="c" id="g-mand-lbl"><tspan class="lbl" id="n-mandata">mandata </tspan><tspan id="t-mand" class="tv">—</tspan></text>
-  <text x="151" y="124" class="c" id="g-rit-lbl"><tspan class="lbl" id="n-ritorno">ritorno </tspan><tspan id="t-rit" class="tv">—</tspan></text>
-  <g id="g-accu-in" class="clickable" data-key="accumulo_ingresso">
-    <text x="193" y="150" class="lbl e xs" id="n-ingresso_accumulo">ingresso</text>
-    <text x="193" y="163" class="e"><tspan id="t-accu-in" class="tv">—</tspan></text>
-  </g>
+  <text x="180" y="184" class="lbl c xs" id="n-circolatore">Circolatore</text>
 
   <!-- ===== SEZIONE ACQUA SANITARIA ===== -->
   <text x="18" y="340" class="sec" id="n-sezione_acqua">ACQUA SANITARIA</text>
   ${pdcFlow('whot')}
   <!-- Ricircolo: pompa sulla linea che scende dal bollitore, sotto il bollitore (parte impianto) -->
   <g id="g-rpump" class="pump clickable" data-key="ricircolo">
-    <rect class="box" x="295" y="244" width="72" height="32" rx="10"/>
-    <circle class="pring" cx="310" cy="260" r="9"/>
-    <path class="ptri" d="M305.5 256 L310 264 L314.5 256 Z"/>
-    <text x="324" y="264" class="lbl xs" id="n-ricircolo">Ricircolo</text>
+    <rect class="box" x="322" y="190" width="72" height="32" rx="10"/>
+    <circle class="pring" cx="337" cy="206" r="9"/>
+    <path class="ptri" d="M332.5 202 L337 210 L341.5 202 Z"/>
+    <text x="351" y="210" class="lbl xs" id="n-ricircolo">Ricircolo</text>
   </g>
 
   <!-- Contenuto dell'acqua spostato 44 più in alto (stesse coordinate di prima) -->
@@ -774,7 +812,6 @@ ${PDC_SVG_ENERGY}
   ${pdcFlow('wb')}
   ${pdcFlow('wout')}
   ${pdcFlow('ws')}
-  <circle id="jn-w" class="jn" cx="331" cy="436" r="3.2"/>
 
   <!-- Inizio della linea (contatore unico): piccolo cerchio con la goccia -->
   <g id="g-src">
@@ -893,6 +930,7 @@ const PDC_CSS = `
   .xs   { font-size: 9.5px; }
   .sec  { fill: var(--secondary-text-color); font-size: 10px; font-weight: 600; letter-spacing: 1.4px; }
   .tv   { font-size: 11px; font-weight: 600; fill: var(--primary-text-color); }
+  .sdot { fill: var(--pdc-idle); }
   .c { text-anchor: middle; }
   .e { text-anchor: end; }
 
@@ -1028,19 +1066,21 @@ class PdcFlowCard extends HTMLElement {
     this._config = { soglia_pdc: 0.1, soglia_acs: 0.1, soglia_energia: 0, ...config, entities: { ...(config.entities || {}) } };
     this.toggleAttribute('anim-sempre', config.animazioni_sempre === true);
     // Esempio: solo finché non c'è nessuna entità impostata
-    this._demo = config.demo === true && !PDC_ENTITY_KEYS.some((k) => this._config.entities[k]) && !pdcUtenze(config).length;
+    this._demo = config.demo === true && !PDC_ENTITY_KEYS.some((k) => this._config.entities[k]) && !pdcUtenze(config).length && !pdcStanze(config).length;
     if (this._demo) {
       this._config.entities = { ...PDC_DEMO_ENT };
       this._config.utenze = PDC_DEMO_UTENZE;
+      this._config.stanze = PDC_DEMO_STANZE;
     }
     // "gateway_stato_rete" (v0.14.0) = "rete_stato"
     if (this._config.entities.gateway_stato_rete && !this._config.entities.rete_stato) {
       this._config.entities.rete_stato = this._config.entities.gateway_stato_rete;
     }
     this._utenze = pdcUtenze(this._config);
+    this._stanze = pdcStanze(this._config);
     // con una nuova configurazione i litri di oggi vanno ricalcolati
     this._oggi = this._oggiTs = undefined;
-    const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), 'sun.sun');
+    const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), this._stanze.map((s) => s.entity), 'sun.sun');
     this._watch = [...new Set(ids.filter(Boolean))];
     this._built = false;
     if (this._rawHass) this.hass = this._rawHass;
@@ -1106,12 +1146,14 @@ class PdcFlowCard extends HTMLElement {
     // il titolo si imposta come proprietà, mai dentro il testo HTML
     if (this._config.title) this.shadowRoot.querySelector('ha-card').header = String(this._config.title);
     this._buildUtenze();
+    this._buildStanze();
     this._els = {};
     this.shadowRoot.querySelectorAll('[id]').forEach((el) => (this._els[el.id] = el));
     this._svg = this.shadowRoot.querySelector('svg');
     // Il disegno è nuovo: vanno azzerate tutte le memorie di ciò che era già stato applicato a quello vecchio
     this._eH = this._vbH = this._mUp = this._wUp = this._wHdr = undefined;
     this._layKey = this._merge = this._ws = this._r2b = this._geo = undefined;
+    this._dx = this._floorKey = undefined;
     this._extHdr = this._extW = this._alarmIcon = this._seen = undefined;
     this._svg.addEventListener('click', (ev) => this._click(ev));
     // tastiera: gli elementi che si toccano si raggiungono con Tab e si attivano con Invio o Spazio
@@ -1191,6 +1233,31 @@ class PdcFlowCard extends HTMLElement {
     });
   }
 
+  // Una riga per stanza nella colonna del pavimento: pallino, nome e temperatura (posizione in _layoutFloor)
+  _buildStanze() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const host = this.shadowRoot.getElementById('g-stanze');
+    const F = PDC_FLOOR;
+    const mk = (tag, attrs, parent) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.appendChild(el);
+      return el;
+    };
+    this._stanze.forEach((s, i) => {
+      const g = mk('g', { id: `s${i}`, class: 'clickable hidden', 'data-entity': s.entity }, host);
+      mk('rect', { class: 'hit', x: F.x + 2, y: 0, width: F.w - 4, height: F.rowH }, g);
+      if (i) mk('line', { class: 'div', x1: F.x + 8, y1: 0, x2: F.x + F.w - 8, y2: 0 }, g);
+      mk('circle', { id: `s${i}-d`, class: 'sdot', cx: F.x + 14, cy: F.rowH / 2, r: 3.5 }, g);
+      const n = mk('text', { id: `s${i}-n`, class: 'lbl xs', x: F.x + 24, y: F.rowH / 2 + 3.5 }, g);
+      mk('text', { id: `s${i}-v`, class: 'tv e', x: F.x + F.w - 8, y: F.rowH / 2 + 4 }, g);
+      const st = this._hass && this._hass.states[s.entity];
+      let name = s.nome !== undefined && s.nome !== null ? String(s.nome) : (st && st.attributes.friendly_name) || s.entity;
+      if (name.length > 11) name = name.slice(0, 10) + '…';
+      n.textContent = name;
+    });
+  }
+
   // Nomi personalizzati (sezione "nomi:")
   // Testi della lingua in uso
   get _t() {
@@ -1218,7 +1285,7 @@ class PdcFlowCard extends HTMLElement {
       if (!el) continue;
       let t = n[k];
       if (k.startsWith('sezione_')) t = t.toUpperCase();
-      if (k === 'mandata' || k === 'ritorno') t = t ? t + ' ' : '';
+      if (k === 'mandata' || k === 'ritorno' || k === 'ingresso_accumulo') t = t ? t + ' ' : '';
       el.textContent = t;
     }
     if (this._els['n-pav_mr']) this._els['n-pav_mr'].textContent = [n.mandata, n.ritorno].filter(Boolean).join(' / ');
@@ -1596,6 +1663,8 @@ class PdcFlowCard extends HTMLElement {
     const PUMP = has('circolatore');
     const FTEMPS = has('pavimento_mandata') || has('pavimento_ritorno');
     const FLOOR = PUMP || FTEMPS;
+    const ROOMS = this._stanze.length > 0;
+    const COL = FLOOR || ROOMS; // colonna del pavimento a sinistra (titolo, temperature, stanze)
     const ACS_ENT = has('acs_potenza') || has('acs_attiva');
     const AC = has('autoclave_velocita') || has('autoclave_portata') || has('autoclave_stato') || has('autoclave_pressione');
     const PUFFER = AC || !!c.puffer;
@@ -1613,7 +1682,7 @@ class PdcFlowCard extends HTMLElement {
     const HOME = has('casa_potenza');
     const EN = FV || BATT || GRID || HOME || has('rete_stato') || this._utenze.length > 0;
     // la temperatura esterna sta nella parte energia; nell'impianto solo se la parte energia non c'è
-    const ANY = PDC_MAIN_KEYS.some((k) => k !== 'temperatura_esterna' && has(k)) || (!EN && has('temperatura_esterna'));
+    const ANY = PDC_MAIN_KEYS.some((k) => k !== 'temperatura_esterna' && has(k)) || ROOMS || (!EN && has('temperatura_esterna'));
     const MAIN = ANY || !EN;
 
     // ---- Valori ----
@@ -1724,10 +1793,37 @@ class PdcFlowCard extends HTMLElement {
     this._vis(['g-accu'], ACCU);
     this._vis(['g-boil-sp'], BOIL && has('acs_setpoint'));
     this._vis(['g-accu-sp'], ACCU && has('accumulo_setpoint'));
-    this._vis(['g-floor', 'f-floor', 'n-pavimento'], FLOOR);
+    this._vis(['g-floor', 'n-pavimento'], COL);
+    this._vis(['f-floor'], COL && !ROOMS); // senza stanze la colonna mostra una serpentina
+    this._vis(['g-stanze'], ROOMS);
+    this._stanze.forEach((_, i) => this._show(`s${i}`, true));
     this._vis(['g-pump', 'n-circolatore'], PUMP);
     this._vis(['f-fs', 'f-fr'], ACCU && FLOOR);
     this._vis(['g-ftemps'], FTEMPS);
+    // Senza la colonna del pavimento il gruppo centrale (pompa di calore, valvola, accumulo, locale) scorre a sinistra
+    const dx = COL ? 0 : -132;
+    if (this._dx !== dx) {
+      if (dx) this._els['g-mid'].setAttribute('transform', `translate(${dx} 0)`);
+      else this._els['g-mid'].removeAttribute('transform');
+      this._els['f-coil'].querySelectorAll('path').forEach((p) => p.setAttribute('d', PDC_COIL(dx)));
+      this._els['f-r2a'].querySelectorAll('path').forEach((p) => p.setAttribute('d', PDC_R2A(dx)));
+      this._dx = dx;
+    }
+    // Altezza della colonna: titolo (e temperature) più una riga per stanza; le righe scendono sotto l'intestazione
+    const F = PDC_FLOOR;
+    const hdr = FTEMPS ? F.hdrT : F.hdr;
+    const nSt = this._stanze.length;
+    // con le stanze la colonna parte dall'alto; senza, è un riquadro basso che arriva fino ai tubi (dove sta la serpentina)
+    const floorTop = nSt ? F.y : F.noRooms - hdr;
+    const floorBottom = nSt ? F.y + Math.max(F.minH, hdr + nSt * F.rowH + F.pad) : F.bottom;
+    const floorH = floorBottom - floorTop;
+    const floorKey = `${hdr}|${nSt}`;
+    if (this._floorKey !== floorKey) {
+      for (const id of ['floor-box', 'floor-out']) this._els[id].setAttribute('height', floorH);
+      this._els['g-col'].setAttribute('transform', `translate(0 ${floorTop - F.y})`);
+      this._stanze.forEach((_, i) => this._els[`s${i}`].setAttribute('transform', `translate(0 ${floorTop + hdr + i * F.rowH})`));
+      this._floorKey = floorKey;
+    }
     // Con il contatore: rete e stop stanno dentro il contatore (più grande), salvo "acqua_separata: true"
     const MERGE = c.acqua_separata !== true && (METER || OGGI);
     this._vis(['div-a', 'n-sezione_acqua', 'f-wa', 'f-wb', 'f-wout', 'g-tap', 'n-rubinetto'], WATER);
@@ -1743,7 +1839,7 @@ class PdcFlowCard extends HTMLElement {
     }
     this._vis(['g-puffer'], WATER && PUFFER);
     this._vis(['g-auto'], WATER && AC);
-    this._vis(['f-whot', 'jn-w', 'g-rpump', 'n-ricircolo'], WATER && BOIL && RIC);
+    this._vis(['f-whot', 'g-rpump', 'n-ricircolo'], WATER && BOIL && RIC);
     this._vis(['g-sentina', 'f-ws'], WATER && SENT);
     // la linea della sentina parte dal fondo del puffer, oppure dalla linea dell'acqua se il puffer non c'è
     const ws = PUFFER ? PDC_FLOWS.ws : PDC_WS_NOPUFFER;
@@ -1752,13 +1848,18 @@ class PdcFlowCard extends HTMLElement {
       this._ws = ws;
     }
     // Il "salto" del ritorno sopra la linea dell'accumulo serve solo se l'accumulo c'è
-    const r2b = PDC && ACCU ? PDC_FLOWS.r2b : 'M236 108 H108';
+    const r2b = PDC && ACCU ? PDC_FLOWS.r2b : 'M300 108 H240';
     if (this._r2b !== r2b) {
       this._els['f-r2b'].querySelectorAll('path').forEach((p) => p.setAttribute('d', r2b));
       this._r2b = r2b;
     }
-    // L'acqua sale ancora di 24 se sotto il pavimento non ci sono le temperature
-    const wUp = FTEMPS ? 0 : 24;
+    // La sezione dell'impianto finisce sotto il componente più basso (colonna del pavimento, locale caldaia, accumulo...):
+    // l'acqua sale o scende di conseguenza (316 era la riga di divisione quando il pavimento arrivava a 305)
+    const heatBottom = Math.max(
+      120, PDC ? 127 : 0, BOIL ? (WATER && RIC ? 222 : 170) : 0, ACCU ? 244 : 0, COL ? floorBottom : 0,
+      MAIN && (LOC_T || LOC_H) ? 295 : 0,
+    );
+    const wUp = 316 - (heatBottom + 11);
     // con il titolo "ACQUA SANITARIA" nascosto le icone dell'acqua salgono di altri 14
     const wHdr = this._els['n-sezione_acqua'].textContent ? 0 : 14;
     if (this._wUp !== wUp || this._wHdr !== wHdr) {
@@ -1766,12 +1867,13 @@ class PdcFlowCard extends HTMLElement {
       this._els['div-a'].setAttribute('y2', 316 - wUp);
       this._els['n-sezione_acqua'].setAttribute('y', 340 - wUp);
       this._els['sv-w'].setAttribute('y', -44 - wUp - wHdr);
-      this._els['f-whot'].querySelectorAll('path').forEach((pth) => pth.setAttribute('d', `M331 230 V${392 - wUp - wHdr}`));
+      // la linea dell'acqua calda scende dal bollitore fino all'ingresso del rubinetto
+      this._els['f-whot'].querySelectorAll('path').forEach((pth) => pth.setAttribute('d', `M358 170 V${358 - wUp - wHdr}`));
       this._wUp = wUp;
       this._wHdr = wHdr;
     }
     // acqua: una riga (fino a 481) oppure due con la sentina (fino a 534)
-    const hm = !ANY ? 190 : WATER ? (SENT ? 498 : 446) - wUp - wHdr : FTEMPS ? 318 : 294;
+    const hm = !ANY ? 190 : WATER ? (SENT ? 498 : 446) - wUp - wHdr : 316 - wUp + 2;
 
     return {
       c, colori, col, f1, f0, f2, fT, has, PDC, BOIL, ACCU, METER, SENT, INV1, INV2, FV, BATT, GRID, HOME, EN, MAIN, tExt, pKw,
@@ -2236,6 +2338,17 @@ class PdcFlowCard extends HTMLElement {
     this._flow('fr', pumpOn, cFr, 1.8);
     this._text('t-fm', fT(tFm), floorCol || tc('pavimento', tFm));
     this._text('t-fr', fT(tFr), floorCol || tc('pavimento', tFr));
+
+    // Stanze: il pallino ha sempre il colore della scala "stanze"; il valore solo con temperature: stanze: { colora: true }
+    const roomFixed = fixed('stanze');
+    this._stanze.forEach((s, i) => {
+      const st = this._hass.states[s.entity];
+      const v = st ? parseFloat(st.state) : NaN;
+      const t = isNaN(v) ? null : v;
+      const rc = roomFixed || (t === null ? null : tc('stanze', t));
+      this._els[`s${i}-d`].style.fill = rc || '';
+      this._text(`s${i}-v`, fT(t), colora('stanze') ? rc || '' : '');
+    });
   }
 
   // Acqua sanitaria
@@ -2460,6 +2573,7 @@ const PDC_GROUPS = [
   ['ingresso_accumulo', 'Ingresso accumulo', 'mdi:import', ['accumulo_ingresso', 'nome_ingresso_accumulo', 'colore_ingresso_accumulo', 'tcolora_ingresso_accumulo', 'tmin_ingresso_accumulo', 'tmax_ingresso_accumulo']],
   ['circolatore', 'Circolatore pavimento', 'mdi:pump', ['circolatore', 'nome_circolatore', 'colore_circolatore']],
   ['pavimento', 'Pavimento', 'mdi:heating-coil', ['pavimento_mandata', 'pavimento_ritorno', 'nome_pavimento', 'colore_pavimento', 'tcolora_pavimento', 'tmin_pavimento', 'tmax_pavimento']],
+  ['stanze', 'Stanze (colori delle temperature)', 'mdi:floor-plan', ['colore_stanze', 'tcolora_stanze', 'tmin_stanze', 'tmax_stanze']],
   ['rete', 'Rete e linee acqua', 'mdi:water', ['nome_rete', 'colore_rete', 'colore_acqua_fredda']],
   ['stop', 'Stop acqua', 'mdi:pipe-valve', ['acqua_valvola', 'nome_stop', 'colore_stop']],
   ['contatore', 'Contatore', 'mdi:counter', ['acqua_portata', 'acqua_portata_unita', 'acqua_totale', 'acqua_oggi', 'acqua_separata', 'nome_contatore', 'colore_contatore']],
@@ -2507,12 +2621,16 @@ const PDC_U_SELECTORS = {
   soglia: { number: { mode: 'box', step: 'any' } },
 };
 
+// Campi di ogni stanza ("r0_entity", "r0_nome"); dopo l'ultima c'è un gruppo vuoto per aggiungerne una (al massimo PDC_MAX_STANZE)
+const PDC_R_FIELDS = ['entity', 'nome'];
+const PDC_R_SELECTORS = { entity: { entity: { domain: 'sensor' } }, nome: { text: {} } };
+
 // Le tre parti della card, nello stesso ordine del disegno: [chiave, titolo, icona, campi della sezione, gruppi]
 const PDC_SECTIONS = [
   ['energia', 'Energia', 'mdi:lightning-bolt', ['nome_sezione_energia', 'soglia_energia'],
     ['esterno', 'fotovoltaico', 'batteria', 'rete_elettrica', 'casa', 'cancello', 'prese']],
   ['impianto', 'Pompa di calore e impianto', 'mdi:heat-pump', ['nome_sezione_impianto', 'nome_setpoint'],
-    ['locale', 'pompa_di_calore', 'valvola_3_vie', 'mandata', 'ritorno', 'bollitore', 'accumulo', 'ingresso_accumulo', 'circolatore', 'pavimento']],
+    ['locale', 'pompa_di_calore', 'valvola_3_vie', 'mandata', 'ritorno', 'bollitore', 'accumulo', 'ingresso_accumulo', 'circolatore', 'pavimento', 'stanze']],
   ['acqua', 'Acqua sanitaria', 'mdi:water', ['nome_sezione_acqua'],
     ['rete', 'stop', 'contatore', 'puffer', 'autoclave', 'ricircolo', 'rubinetto', 'sentina']],
 ];
@@ -2520,12 +2638,29 @@ const PDC_SECTIONS = [
 function pdcEditorSchema(config, lang = 'it') {
   const en = lang === 'en';
   const n = Array.isArray(config.utenze) ? config.utenze.length : 0;
+  const nR = Math.min(PDC_MAX_STANZE, Array.isArray(config.stanze) ? config.stanze.length : 0);
   const byKey = Object.fromEntries(PDC_GROUPS.map((g) => [g[0], g]));
   const out = ['title', 'lingua', 'animazioni_sempre'].map((name) => ({ name, selector: pdcSelectorFor(name, lang) }));
   for (const [key, itTitle, icon, fields, groups] of PDC_SECTIONS) {
     const title = en ? PDC_ED_EN.sections[key] : itTitle;
     const schema = fields.map((f) => ({ name: f, selector: pdcSelectorFor(f, lang) }));
-    for (const gk of groups) schema.push(pdcGroup(byKey[gk], lang));
+    for (const gk of groups) {
+      // le stanze del pavimento: una riga ciascuna, prima dei loro colori
+      if (gk === 'stanze') {
+        for (let i = 0; i <= Math.min(nR, PDC_MAX_STANZE - 1); i++) {
+          const add = i === nR;
+          schema.push({
+            type: 'expandable',
+            name: 'g_r' + i,
+            flatten: true,
+            title: en ? (add ? 'Add room' : 'Room ' + (i + 1)) : add ? 'Aggiungi stanza (temperatura nel pavimento)' : 'Stanza ' + (i + 1),
+            icon: add ? 'mdi:plus' : 'mdi:thermometer',
+            schema: (add ? ['entity'] : PDC_R_FIELDS).map((f) => ({ name: `r${i}_${f}`, selector: PDC_R_SELECTORS[f] })),
+          });
+        }
+      }
+      schema.push(pdcGroup(byKey[gk], lang));
+    }
     if (key === 'energia') {
       // utenze elettriche: escono dalla casa
       for (let i = 0; i <= n; i++) {
@@ -2591,6 +2726,7 @@ const PDC_LABELS = {
   colore_accumulo: 'Colore serbatoio',
   colore_puffer: 'Colore serbatoio',
   colore_pavimento: 'Colore disegno e linee',
+  colore_stanze: 'Colore fisso di pallini e valori',
   colore_ricircolo: 'Colore pompa e linea',
 };
 
@@ -2601,7 +2737,7 @@ const PDC_ED_EN = {
     cancello: 'Gate (below the house)', prese: 'Canopy and entrance sockets', esterno: 'Outdoor temperature', locale: 'Boiler room',
     pompa_di_calore: 'Heat pump', valvola_3_vie: '3-way valve (hot water cycle)', mandata: 'Supply', ritorno: 'Return',
     bollitore: 'Boiler', accumulo: 'Buffer tank', ingresso_accumulo: 'Buffer tank inlet', circolatore: 'Floor pump', pavimento: 'Floor',
-    rete: 'Mains and water lines', stop: 'Water stop', contatore: 'Meter', puffer: 'Break tank', autoclave: 'Booster pump',
+    stanze: 'Rooms (temperature colours)', rete: 'Mains and water lines', stop: 'Water stop', contatore: 'Meter', puffer: 'Break tank', autoclave: 'Booster pump',
     ricircolo: 'Recirculation', rubinetto: 'Tap', sentina: 'Sump pump',
   },
   sections: { energia: 'Energy', impianto: 'Heat pump and heating', acqua: 'Domestic water' },
@@ -2646,11 +2782,12 @@ const PDC_ED_EN = {
     nome_sezione_acqua: 'Section name', nome_setpoint: 'Text before the setpoint', colore_acqua_fredda: 'Colour of the water lines',
     colore_mandata: 'Line colour', colore_ritorno: 'Line colour', colore_ingresso_accumulo: 'Line colour',
     colore_bollitore: 'Tank colour', colore_accumulo: 'Tank colour', colore_puffer: 'Tank colour',
-    colore_pavimento: 'Drawing and lines colour', colore_ricircolo: 'Pump and line colour',
+    colore_pavimento: 'Drawing and lines colour', colore_stanze: 'Fixed colour of dots and values', colore_ricircolo: 'Pump and line colour',
   },
   generic: {
     nome: 'Name', colore: 'Icon colour', tcolora: 'Colour name, value and icon with the temperature', tmin: 'Light blue up to', tmax: 'Red from',
     u: { entity: 'Entity', nome: 'Name', icona: 'Icon', colore: 'Colour', nascondi: 'Hide when off', soglia: 'On above' },
+    r: { entity: 'Temperature sensor', nome: 'Name' },
   },
   help: {
     nome: 'Leave empty to show no text',
@@ -2678,6 +2815,8 @@ function pdcLabel(sch, lang = 'it') {
     if (E.labels[n]) return E.labels[n];
     const um = /^u\d+_(\w+)$/.exec(n);
     if (um) return E.generic.u[um[1]];
+    const rm = /^r\d+_(\w+)$/.exec(n);
+    if (rm) return E.generic.r[rm[1]];
     if (n.startsWith('nome_')) return E.generic.nome;
     if (n.startsWith('colore_')) return E.generic.colore;
     if (n.startsWith('tcolora_')) return E.generic.tcolora;
@@ -2688,6 +2827,8 @@ function pdcLabel(sch, lang = 'it') {
   if (PDC_LABELS[n]) return PDC_LABELS[n];
   const um = /^u\d+_(\w+)$/.exec(n);
   if (um) return { entity: 'Entità', nome: 'Nome', icona: 'Icona', colore: 'Colore', nascondi: 'Nascondi quando è spenta', soglia: 'Accesa sopra' }[um[1]];
+  const rm = /^r\d+_(\w+)$/.exec(n);
+  if (rm) return { entity: 'Sensore di temperatura', nome: 'Nome' }[rm[1]];
   if (n.startsWith('nome_')) return 'Nome';
   if (n.startsWith('colore_')) return 'Colore icona';
   if (n.startsWith('tcolora_')) return 'Colora nome, valore e icona con la temperatura';
@@ -2770,7 +2911,8 @@ class PdcFlowCardEditor extends HTMLElement {
     }
     this._form.hass = this._hass;
     this._form.data = PdcFlowCardEditor.toForm(this._config, pdcLang(this._config, this._hass));
-    const nU = Array.isArray(this._config.utenze) ? this._config.utenze.length : 0;
+    // il numero di utenze e di stanze cambia i gruppi dell'editor
+    const nU = (Array.isArray(this._config.utenze) ? this._config.utenze.length : 0) + '|' + Math.min(PDC_MAX_STANZE, Array.isArray(this._config.stanze) ? this._config.stanze.length : 0);
     const edLang = pdcLang({}, this._hass);
     if (this._schemaN !== nU || this._edLang !== edLang) {
       this._edLang = edLang;
@@ -2811,6 +2953,12 @@ class PdcFlowCardEditor extends HTMLElement {
         soglia: u.soglia !== undefined ? u.soglia : u.display_zero_tolerance,
       };
       for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== null) d[`u${i}_${k}`] = x;
+    });
+    (Array.isArray(config.stanze) ? config.stanze : []).slice(0, PDC_MAX_STANZE).forEach((s, i) => {
+      if (!s || typeof s !== 'object') return;
+      const nome = s.nome !== undefined ? s.nome : s.name;
+      if (s.entity) d[`r${i}_entity`] = s.entity;
+      if (nome !== undefined && nome !== null) d[`r${i}_nome`] = nome;
     });
     return d;
   }
@@ -2900,6 +3048,25 @@ class PdcFlowCardEditor extends HTMLElement {
       cfg.utenze = utenze;
       delete cfg.demo;
     } else delete cfg.utenze;
+
+    // Stanze: come le utenze (svuotando l'entità la stanza viene tolta), al massimo PDC_MAX_STANZE
+    const oldR = Array.isArray(original.stanze) ? original.stanze : [];
+    const stanze = [];
+    for (let i = 0; i <= Math.min(oldR.length, PDC_MAX_STANZE - 1); i++) {
+      const e = value[`r${i}_entity`];
+      if (empty(e)) continue;
+      const s = { ...(oldR[i] && typeof oldR[i] === 'object' ? oldR[i] : {}) };
+      delete s.name;
+      delete s.nome;
+      s.entity = e;
+      const nome = value[`r${i}_nome`];
+      if (!empty(nome)) s.nome = nome;
+      stanze.push({ entity: s.entity, ...(s.nome !== undefined ? { nome: s.nome } : {}) });
+    }
+    if (stanze.length) {
+      cfg.stanze = stanze;
+      delete cfg.demo;
+    } else delete cfg.stanze;
     return pdcOrderConfig(cfg);
   }
 }

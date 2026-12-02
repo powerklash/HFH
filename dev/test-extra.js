@@ -174,4 +174,88 @@ async function editorEnglish({ b, mount, check }) {
   await p.close();
 }
 
-module.exports = [skipUpdates, toggles, language, keyboard, editorFields, everyEntityInEditor, colorsAndSump, editorEnglish];
+// stanze nella colonna del pavimento: righe e valori, nomi, colore secondo la scala, altezza della colonna,
+// al massimo 10, e il gruppo centrale che scorre a sinistra quando la colonna non c'è
+async function rooms({ b, mount, check }) {
+  const unit = { unit_of_measurement: '°C' };
+  const room = (n, t, extra = {}) => ({ state: String(t), attributes: { ...unit, ...extra } });
+  const states = { 'sensor.p': st('1', { unit_of_measurement: 'kW' }), 'sensor.a': room('a', 21.5), 'sensor.b': room('b', 19.6, { friendly_name: 'Camera' }), 'sensor.c': room('c', 'unavailable') };
+  const cfg = { entities: { pdc_potenza: 'sensor.p', circolatore: 'binary_sensor.c' }, temperature: { stanze: { colora: true } },
+    stanze: [{ entity: 'sensor.a', nome: 'Soggiorno' }, { entity: 'sensor.b' }, { entity: 'sensor.c', nome: 'Nome molto lungo davvero' }] };
+  const read = () => {
+    const sr = window.card.shadowRoot;
+    const g = (id) => sr.getElementById(id);
+    return {
+      rows: [0, 1, 2].map((i) => `${g('s' + i + '-n').textContent}=${g('s' + i + '-v').textContent}`),
+      shown: [0, 1, 2].map((i) => !g('s' + i).classList.contains('hidden')),
+      coloured: [g('s0-d').style.fill !== '', g('s0-v').style.fill !== '', g('s2-d').style.fill !== ''],
+      boxH: g('floor-box').getAttribute('height'),
+      rowY: [0, 1, 2].map((i) => g('s' + i).getAttribute('transform')),
+      mid: g('g-mid').getAttribute('transform'),
+      serpentine: !g('f-floor').classList.contains('hidden'),
+      column: !g('g-floor').classList.contains('hidden'),
+    };
+  };
+  let { p } = await mount(b, cfg, states);
+  check('stanze: righe', await p.evaluate(read), {
+    rows: ['Soggiorno=21,5°', 'Camera=19,6°', 'Nome molto…=—'], shown: [true, true, true], coloured: [true, true, false],
+    boxH: '202', rowY: ['translate(0 60)', 'translate(0 82)', 'translate(0 104)'], mid: null, serpentine: false, column: true,
+  });
+  await p.close();
+
+  // senza stanze né pavimento: niente colonna, il gruppo centrale scorre a sinistra e la serpentina del bollitore parte dalla valvola
+  ({ p } = await mount(b, { entities: { pdc_potenza: 'sensor.p', acs_temperatura: 'sensor.a' } }, states));
+  check('stanze: senza colonna', await p.evaluate(() => {
+    const sr = window.card.shadowRoot;
+    return { mid: sr.getElementById('g-mid').getAttribute('transform'), column: !sr.getElementById('g-floor').classList.contains('hidden'),
+      coil: sr.querySelector('#f-coil path').getAttribute('d').slice(0, 12), back: sr.querySelector('#f-r2a path').getAttribute('d') };
+  }), { mid: 'translate(-132 0)', column: false, coil: 'M140 78 H392', back: 'M312 108 H168' });
+  await p.close();
+
+  // pavimento senza stanze: colonna con la serpentina
+  ({ p } = await mount(b, { entities: { pdc_potenza: 'sensor.p', circolatore: 'binary_sensor.c' } }, states));
+  check('stanze: solo pavimento', await p.evaluate(() => {
+    const sr = window.card.shadowRoot;
+    return { column: !sr.getElementById('g-floor').classList.contains('hidden'), serpentine: !sr.getElementById('f-floor').classList.contains('hidden'), mid: sr.getElementById('g-mid').getAttribute('transform') };
+  }), { column: true, serpentine: true, mid: null });
+  await p.close();
+
+  // 12 stanze: ne restano 10; con le temperature del pavimento la colonna è alta 274 e la sezione acqua scende
+  const many = Array.from({ length: 12 }, (_, i) => ({ entity: `sensor.r${i}`, nome: `S${i}` }));
+  const st12 = Object.fromEntries(many.map((m, i) => [m.entity, room('x', 20 + i / 10)]));
+  ({ p } = await mount(b, { entities: { pdc_potenza: 'sensor.p', pavimento_mandata: 'sensor.a', acqua_portata: 'sensor.p' }, stanze: many }, { ...states, ...st12 }));
+  check('stanze: al massimo 10', await p.evaluate(() => {
+    const sr = window.card.shadowRoot;
+    return { n: sr.querySelectorAll('#g-stanze > g').length, boxH: sr.getElementById('floor-box').getAttribute('height'), divider: sr.getElementById('div-a').getAttribute('y1'),
+      last: sr.getElementById('s9').getAttribute('transform') };
+  }), { n: 10, boxH: '274', divider: '321', last: 'translate(0 280)' });
+  await p.close();
+
+  // toccando una stanza si apre la sua entità
+  ({ p } = await mount(b, cfg, states));
+  check('stanze: tocco', await p.evaluate(() => {
+    let id = null;
+    window.card.addEventListener('hass-more-info', (e) => (id = e.detail.entityId));
+    window.card.shadowRoot.getElementById('s1').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    return id;
+  }), 'sensor.b');
+  await p.close();
+}
+
+// l'editor scrive e rilegge le stanze: righe vuote tolte, altre chiavi della stanza e ordine mantenuti
+async function roomsEditor({ b, mount, check }) {
+  const { p } = await mount(b, { entities: {} }, {});
+  const r = await p.evaluate(() => {
+    const orig = { type: 'custom:pdc-flow-card', entities: {}, stanze: [{ entity: 'sensor.a', nome: 'Soggiorno' }, { entity: 'sensor.b' }] };
+    const form = PdcFlowCardEditor.toForm(orig);
+    const out = PdcFlowCardEditor.fromForm({ ...form, r1_entity: '', r2_entity: 'sensor.c', r2_nome: 'Bagno' }, orig);
+    const schema = pdcEditorSchema(orig);
+    const names = JSON.stringify(schema).match(/"r\d+_\w+"/g);
+    return { form: [form.r0_entity, form.r0_nome, form.r1_entity], out: out.stanze, names };
+  });
+  check('editor: stanze', r, { form: ['sensor.a', 'Soggiorno', 'sensor.b'], out: [{ entity: 'sensor.a', nome: 'Soggiorno' }, { entity: 'sensor.c', nome: 'Bagno' }],
+    names: ['"r0_entity"', '"r0_nome"', '"r1_entity"', '"r1_nome"', '"r2_entity"'] });
+  await p.close();
+}
+
+module.exports = [skipUpdates, toggles, language, keyboard, editorFields, everyEntityInEditor, colorsAndSump, editorEnglish, rooms, roomsEditor];

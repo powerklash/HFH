@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.37.0
+### Novità
+- **Temperature delle stanze nel pavimento** (`stanze:`, fino a 10): il pavimento diventa una colonna a sinistra con l'elenco delle stanze, ognuna da un sensore di temperatura (`entity`, `nome`). Ogni riga ha un pallino colorato dalla temperatura, il nome e il valore; toccandola si apre l'entità. Colori con `temperature: stanze: { colora: true, min, max }` (scala predefinita 16–26 °C) e `colori: stanze`. Nell'editor visuale: gruppi "Stanza N" / "Aggiungi stanza" e "Stanze (colori delle temperature)".
+### Modifiche
+- **Impianto ridisegnato**: pompa di calore e bollitore sono più compatti; le temperature di mandata e ritorno della pompa stanno sotto di essa; il locale caldaia è sotto l'accumulo.
+- Le temperature di mandata e ritorno del pavimento stanno sotto il titolo della colonna. Senza stanze il pavimento resta un riquadro basso con la serpentina; senza pavimento il gruppo centrale si sposta a sinistra.
+- L'altezza della sezione impianto si adatta a ciò che è mostrato (fino a circa 5 px in più con 10 stanze e le temperature del pavimento). I nomi delle stanze lunghi più di 11 caratteri vengono accorciati con "…".
+
+*English* — New: room temperatures in the underfloor heating (`stanze:`, up to 10): the underfloor heating becomes a left column listing the rooms, each from a temperature sensor (`entity`, `nome`), with a coloured dot, name and value; tap a row to open the entity; colours with `temperature: stanze: { colora: true, min, max }` (default scale 16–26 °C) and `colori: stanze`; in the visual editor: "Stanza N" / "Aggiungi stanza" and "Stanze" colour groups. Changed: heating section redrawn: heat pump and hot water tank are more compact, the heat pump flow/return temperatures are below it, the boiler room sits below the buffer tank; underfloor flow/return temperatures are under the column title; without rooms the underfloor heating stays a short box with the coil, without it the central group moves left; the section height adapts to what is shown (up to about 5 px more with 10 rooms and floor temperatures); room names longer than 11 characters are shortened with "…".
+
 ## v0.36.0
 ### Novità
 - **Lingua** (`lingua: it` o `en`): nomi predefiniti e testi della card (stati, modalità, conferme) in italiano o in inglese. Senza l'opzione la card segue la lingua di Home Assistant: italiano se è italiano, inglese negli altri casi. **Attenzione:** con Home Assistant in inglese i testi diventano inglesi; per mantenere l'italiano aggiungere `lingua: it`.
