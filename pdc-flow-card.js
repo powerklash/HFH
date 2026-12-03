@@ -65,7 +65,7 @@
  *     (colore dei valori: temperature: stanze: { colora: true, min: 16, max: 26 }; colore fisso: colori: stanze)
  */
 
-const PDC_VERSION = '0.38.0';
+const PDC_VERSION = '0.39.0';
 
 // Nomi predefiniti dei componenti (sezione "nomi:"), in italiano e in inglese
 const PDC_NOMI_EN = {
@@ -153,7 +153,7 @@ const PDC_TXT = {
     socket: (name, on) => `${name}: presa ${on ? 'accesa' : 'spenta'}`,
     gridDown: 'staccata', gridIn: 'prelievo', gridOut: 'immissione',
     heatPaused: 'Risc. in pausa', coolPaused: 'Raffr. in pausa', stopped: 'Ferma',
-    hotWater: 'Acqua calda', cooling: 'Raffrescamento', heating: 'Riscaldamento',
+    hotWater: 'Acqua calda', boiler: 'Bollitore', cooling: 'Raffrescamento', heating: 'Riscaldamento',
     blocked: 'bloccata', standby: 'standby', running: 'in funzione',
     pumpOff: 'spenta', pumpStopped: 'ferma',
     today: (litres) => `oggi ${litres} L`,
@@ -166,7 +166,7 @@ const PDC_TXT = {
     socket: (name, on) => `${name}: socket ${on ? 'on' : 'off'}`,
     gridDown: 'disconnected', gridIn: 'import', gridOut: 'export',
     heatPaused: 'Heating paused', coolPaused: 'Cooling paused', stopped: 'Stopped',
-    hotWater: 'Hot water', cooling: 'Cooling', heating: 'Heating',
+    hotWater: 'Hot water', boiler: 'Water heater', cooling: 'Cooling', heating: 'Heating',
     blocked: 'blocked', standby: 'standby', running: 'running',
     pumpOff: 'off', pumpStopped: 'stopped',
     today: (litres) => `today ${litres} L`,
@@ -303,7 +303,7 @@ const PDC_DEMO_STANZE = [['Soggiorno', 21.5, 'on'], ['Cucina', 20.8, 'off'], ['C
 });
 
 // Utenze elettriche: colori predefiniti, a rotazione
-const PDC_U_COLORS = ['#d0cc5b', '#964cb5', '#b54c9d', '#5bd0cc', '#e57373', '#81c784', '#64b5f6', '#ffb74d'];
+const PDC_U_COLORS = ['#b8b679', '#9670a5', '#a57099', '#79b8b6', '#c88686', '#8eb690', '#7dacd2', '#d6ad71'];
 // Allarme: icone predefinite di Home Assistant per ogni stato (se l'entità non ha un'icona sua)
 const PDC_ALARM_ICONS = {
   disarmed: 'mdi:shield-off', armed_away: 'mdi:shield-lock', armed_home: 'mdi:shield-home',
@@ -380,18 +380,18 @@ function pdcStanze(config) {
 }
 
 const PDC_COL = {
-  heat: '#ff7043',
-  acs: '#ff5252',
-  cool: '#42a5f5',
-  cold: '#4fc3f7',
-  open: '#66bb6a',
-  closed: '#ef5350',
-  solar: '#ff9800',
-  batt: '#f06292',
-  gridIn: '#488fc2',
-  gridOut: '#a280db',
-  home: '#4db6ac',
-  island: '#ffa726',
+  heat: '#d4856c',
+  acs: '#d67373',
+  cool: '#6ca2cd',
+  cold: '#72b3d0',
+  open: '#7fac81',
+  closed: '#cb7573',
+  solar: '#ca974a',
+  batt: '#ce7c98',
+  gridIn: '#6f93ad',
+  gridOut: '#a18dc3',
+  home: '#71a6a1',
+  island: '#d0a15d',
 };
 
 // Colori del tema di Home Assistant (con il valore predefinito come riserva)
@@ -426,7 +426,7 @@ function pdcSocColor(soc, min = 0, max = 100) {
   if (soc === null || soc === undefined || isNaN(soc)) return null;
   const span = max > min ? max - min : 100;
   const k = Math.min(1, Math.max(0, (soc - min) / span));
-  return `hsl(${Math.round(k * 125)}, 90%, ${Math.round(56 - k * 8)}%)`;
+  return `hsl(${Math.round(k * 125)}, 50%, ${Math.round(60 - k * 6)}%)`;
 }
 
 function pdcTempColor(t, min = 10, max = 55) {
@@ -434,17 +434,17 @@ function pdcTempColor(t, min = 10, max = 55) {
   const span = max > min ? max - min : 45;
   const k = Math.min(1, Math.max(0, (t - min) / span));
   const hue = Math.round(207 + k * 153) % 360;
-  return `hsl(${hue}, 85%, 62%)`;
+  return `hsl(${hue}, 50%, 64%)`;
 }
 
 // I tubi passano sotto i componenti: se un componente sparisce, la linea resta continua
 const PDC_FLOWS = {
   // impianto: a sinistra la colonna del pavimento (x 18-132); pompa di calore, valvola e accumulo sono nel gruppo "g-mid",
   // che scorre di 132 a sinistra se la colonna non c'è (coil e r2a escono dal gruppo: vedi PDC_COIL e PDC_R2A)
-  s1: 'M240 78 H272',
+  s1: 'M230 78 H272',
   coil: 'M272 78 H392 A5 5 0 0 1 392 88 H326 A5 5 0 0 0 326 98 H392 A5 5 0 0 1 392 108 H312',
   r2a: 'M312 108 H300',
-  r2b: 'M300 108 H278 A6 6 0 0 0 266 108 H240',
+  r2b: 'M300 108 H278 A6 6 0 0 0 266 108 H230',
   s3: 'M272 78 V176',
   r3: 'M300 176 V108',
   fs: 'M228 198 H132',
@@ -747,7 +747,8 @@ ${PDC_SVG_ENERGY}
     <circle id="jn" class="jn" cx="300" cy="108" r="3.2"/>
 
     <!-- Pompa di calore (ridotta) -->
-    <g id="g-pdc" class="clickable" data-key="pdc_potenza">
+    <!-- spostata di 10 a sinistra: sui tubi in uscita c'è posto per le temperature di mandata e ritorno -->
+    <g id="g-pdc" class="clickable" data-key="pdc_potenza" transform="translate(-10 0)">
       <rect class="box" x="150" y="36" width="90" height="84" rx="12"/>
       <g transform="translate(172 80) scale(.6) translate(-63 -90)">
         <circle class="ring" cx="63" cy="90" r="28"/>
@@ -777,9 +778,10 @@ ${PDC_SVG_ENERGY}
     </g>
     <text x="284" y="97" class="lbl xs" id="n-valvola_3_vie">3 vie</text>
 
-    <!-- Temperature sotto la pompa di calore e davanti all'accumulo -->
-    <text x="195" y="137" class="c" id="g-mand-lbl"><tspan class="lbl" id="n-mandata">mandata </tspan><tspan id="t-mand" class="tv">—</tspan></text>
-    <text x="195" y="149" class="c" id="g-rit-lbl"><tspan class="lbl" id="n-ritorno">ritorno </tspan><tspan id="t-rit" class="tv">—</tspan></text>
+    <!-- Temperature di mandata e ritorno sopra i tubi appena fuori dalla pompa di calore -->
+    <text x="245" y="74" class="c" id="g-mand-lbl"><tspan id="t-mand" class="tv" style="font-size: 10px">—</tspan></text>
+    <text x="248" y="104" class="c" id="g-rit-lbl"><tspan id="t-rit" class="tv" style="font-size: 10px">—</tspan></text>
+    <!-- Temperatura davanti all'accumulo -->
     <g id="g-accu-in" class="clickable" data-key="accumulo_ingresso">
       <text x="266" y="167" class="e"><tspan class="lbl xs" id="n-ingresso_accumulo">ingresso </tspan><tspan id="t-accu-in" class="tv">—</tspan></text>
     </g>
@@ -939,11 +941,11 @@ const PDC_CSS = `
   .c { text-anchor: middle; }
   .e { text-anchor: end; }
 
-  .box    { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 2; transition: stroke .5s; }
-  .ring   { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; opacity: .55; }
-  .blade  { fill: var(--c, var(--pdc-idle)); fill-opacity: .28; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; stroke-linejoin: round; }
+  .box    { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; transition: stroke .5s; }
+  .ring   { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.98; opacity: .55; }
+  .blade  { fill: var(--c, var(--pdc-idle)); fill-opacity: .28; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.98; stroke-linejoin: round; }
   .hub    { fill: var(--c, var(--pdc-idle)); }
-  .leg    { stroke: var(--c, var(--pdc-idle)); stroke-width: 2.5; stroke-linecap: round; }
+  .leg    { stroke: var(--c, var(--pdc-idle)); stroke-width: 1.75; stroke-linecap: round; }
   .fan    { transform-box: view-box; transform-origin: 63px 90px; }
   .run .fan { animation: pdc-spin 1s linear infinite; }
   .imp      { transform-box: view-box; transform-origin: 259px 422px; }
@@ -952,44 +954,43 @@ const PDC_CSS = `
   .fill { transition: y .8s, height .8s; }
 
   .tank   { fill: var(--pdc-bg); }
-  .tank-o { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 2; transition: stroke .5s; }
+  .tank-o { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; transition: stroke .5s; }
   .fill   { fill: var(--pdc-idle); fill-opacity: .22; }
 
-  .vt      { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linejoin: round; }
+  .vt      { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linejoin: round; }
   .vt.open { fill: var(--c, var(--pdc-idle)); }
 
-  .pring { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 2; }
-  .ptri  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; stroke-linejoin: round; }
+  .pring { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; }
+  .ptri  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; stroke-linejoin: round; }
   .run .ptri  { fill: var(--c); }
   .run .pring { animation: pdc-pulse 1.6s ease-in-out infinite; }
 
-  .ico      { fill: none; stroke: var(--c, var(--secondary-text-color)); stroke-width: 1.4; }
+  .ico      { fill: none; stroke: var(--c, var(--secondary-text-color)); stroke-width: 0.98; }
   .ico-fill { fill: var(--c, var(--secondary-text-color)); }
-  .hdrop    { fill: #4fc3f7; fill-opacity: .35; stroke: #4fc3f7; stroke-width: 1.2; stroke-linejoin: round; }
-  .ico2     { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .drop     { fill: var(--c, var(--pdc-idle)); fill-opacity: .35; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; }
+  .hdrop    { fill: #72b3d0; fill-opacity: .35; stroke: #72b3d0; stroke-width: 0.84; stroke-linejoin: round; }
+  .ico2     { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linecap: round; stroke-linejoin: round; }
+  .drop     { fill: var(--c, var(--pdc-idle)); fill-opacity: .35; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; }
   .drip     { fill: var(--c, var(--pdc-idle)); opacity: 0; transition: opacity .4s; }
   .run .drip { opacity: 1; }
-  .valve    { fill: var(--c, var(--pdc-idle)); fill-opacity: 1; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; stroke-linejoin: round; }
-  .stem     { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linecap: round; }
-  .mring    { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1; stroke-dasharray: 2 3; opacity: .6; }
-  .mvalve   { fill: var(--v, var(--pdc-idle)); stroke: var(--v, var(--pdc-idle)); stroke-width: 1.2; stroke-linejoin: round; }
+  .valve    { fill: var(--c, var(--pdc-idle)); fill-opacity: 1; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; stroke-linejoin: round; }
+  .stem     { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linecap: round; }
+  .mring    { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.7; stroke-dasharray: 2 3; opacity: .6; }
+  .mvalve   { fill: var(--v, var(--pdc-idle)); stroke: var(--v, var(--pdc-idle)); stroke-width: 0.84; stroke-linejoin: round; }
   .div      { stroke: var(--divider-color, rgba(127,127,127,.25)); stroke-width: 1; }
   .jn       { fill: var(--c, var(--pdc-idle)); }
-  .panel    { fill: var(--c, var(--pdc-idle)); fill-opacity: .18; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linejoin: round; }
-  .bolt     { fill: var(--c, var(--pdc-idle)); fill-opacity: .3; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; stroke-linejoin: round; }
+  .panel    { fill: var(--c, var(--pdc-idle)); fill-opacity: .18; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linejoin: round; }
+  .bolt     { fill: var(--c, var(--pdc-idle)); fill-opacity: .3; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; stroke-linejoin: round; }
   .bterm    { fill: var(--c, var(--pdc-idle)); }
   #fill-batt { fill-opacity: .4; }
-  .ubox { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 2; transition: stroke .5s; }
-  .pgrid { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.2; opacity: .8; }
-  .sunc  { fill: var(--c, var(--pdc-idle)); fill-opacity: .35; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; transition: fill-opacity .5s; }
-  .rays  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.8; stroke-linecap: round; opacity: .35;
+  .ubox { fill: var(--pdc-bg); stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; transition: stroke .5s; }
+  .pgrid { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.84; opacity: .8; }
+  .sunc  { fill: var(--c, var(--pdc-idle)); fill-opacity: .35; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; transition: fill-opacity .5s; }
+  .rays  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.26; stroke-linecap: round; opacity: .35;
            transform-box: fill-box; transform-origin: center; transition: opacity .5s; }
-  .thin .pipe { stroke-width: 1.4; }
-  .thin .dots { stroke-width: 4.5; }
+  .thin .pipe { stroke-width: 0.98; }
   .halo { paint-order: stroke; stroke: var(--pdc-bg); stroke-width: 3px; stroke-linejoin: round; }
   .hit  { fill: transparent; stroke: none; }
-  .gwire { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 3 4; opacity: .5; }
+  .gwire { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.91; stroke-linecap: round; stroke-dasharray: 3 4; opacity: .5; }
   .run .gwire { opacity: 1; animation: pdc-wire .7s linear infinite; }
   .gspark { fill: var(--c, var(--pdc-idle)); opacity: 0; }
   .run .gspark { animation: pdc-blink 1.1s ease-in-out infinite; }
@@ -997,19 +998,19 @@ const PDC_CSS = `
   @keyframes pdc-blink { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
   .run .rays { opacity: 1; animation: pdc-spin 14s linear infinite; }
   .run .sunc { fill-opacity: .8; }
-  .moon  { fill: var(--c, #c5cae9); fill-opacity: .3; stroke: var(--c, #c5cae9); stroke-width: 1.5; stroke-linejoin: round; }
-  .star  { fill: none; stroke: var(--c, #c5cae9); stroke-width: 1.1; stroke-linecap: round; opacity: .8; }
-  .cloud { fill: var(--c, #90a4ae); fill-opacity: .22; stroke: var(--c, #90a4ae); stroke-width: 1.5; stroke-linejoin: round; }
-  .rain  { fill: none; stroke: #4fc3f7; stroke-width: 1.5; stroke-linecap: round; }
-  .snow  { fill: none; stroke: #e3f2fd; stroke-width: 2.6; stroke-linecap: round; }
-  .isym  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .tower { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .ins   { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 2.6; stroke-linecap: round; }
-  .roof  { fill: var(--c, var(--pdc-idle)); fill-opacity: .28; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linejoin: round; }
-  .win   { fill: var(--c, var(--pdc-idle)); fill-opacity: 0; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.2; transition: fill-opacity .5s; }
+  .moon  { fill: var(--c, #b4b8d2); fill-opacity: .3; stroke: var(--c, #b4b8d2); stroke-width: 1.05; stroke-linejoin: round; }
+  .star  { fill: none; stroke: var(--c, #b4b8d2); stroke-width: 0.77; stroke-linecap: round; opacity: .8; }
+  .cloud { fill: var(--c, #96a1a7); fill-opacity: .22; stroke: var(--c, #96a1a7); stroke-width: 1.05; stroke-linejoin: round; }
+  .rain  { fill: none; stroke: #72b3d0; stroke-width: 1.05; stroke-linecap: round; }
+  .snow  { fill: none; stroke: #bfd7e8; stroke-width: 1.82; stroke-linecap: round; }
+  .isym  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.05; stroke-linecap: round; stroke-linejoin: round; }
+  .tower { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linecap: round; stroke-linejoin: round; }
+  .ins   { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.82; stroke-linecap: round; }
+  .roof  { fill: var(--c, var(--pdc-idle)); fill-opacity: .28; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linejoin: round; }
+  .win   { fill: var(--c, var(--pdc-idle)); fill-opacity: 0; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.84; transition: fill-opacity .5s; }
   .run .win { fill-opacity: .7; }
   .pmi  { fill: var(--c, var(--pdc-idle)); }
-  .pms  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .pms  { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 0.98; stroke-linecap: round; stroke-linejoin: round; }
   .pmi.dim, .pms.dim { opacity: .4; }
   .bbolt { fill: var(--c, var(--pdc-idle)); fill-opacity: .9; opacity: 0; transition: opacity .4s; }
   .bbolt.on { opacity: 1; }
@@ -1017,43 +1018,42 @@ const PDC_CSS = `
   .flow.thin:not(.on) { opacity: 0; }
   .uico { fill: var(--c, var(--pdc-idle)); }
   .aico { fill: var(--c, var(--pdc-idle)); }
-  .gpost { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 3; stroke-linecap: round; }
-  .gbars { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-  .lamp  { fill: var(--l, none); stroke: var(--l, var(--pdc-idle)); stroke-width: 1.4; }
-  .lrays { fill: none; stroke: var(--l, transparent); stroke-width: 1.3; stroke-linecap: round; opacity: 0; }
+  .gpost { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 2.1; stroke-linecap: round; }
+  .gbars { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.12; stroke-linejoin: round; stroke-linecap: round; }
+  .lamp  { fill: var(--l, none); stroke: var(--l, var(--pdc-idle)); stroke-width: 0.98; }
+  .lrays { fill: none; stroke: var(--l, transparent); stroke-width: 0.91; stroke-linecap: round; opacity: 0; }
   #gate-lamp.on .lrays { opacity: 1; }
-  #gate-lamp.on .lamp { filter: drop-shadow(0 0 3px #ffd54f); }
-  .troof { fill: none; stroke: var(--pdc-idle); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
-  .tpost { fill: none; stroke: var(--pdc-idle); stroke-width: 2.4; stroke-linecap: round; }
-  .tdoor { fill: none; stroke: var(--pdc-idle); stroke-width: 1.6; }
+  #gate-lamp.on .lamp { filter: drop-shadow(0 0 3px #d6be72); }
+  .troof { fill: none; stroke: var(--pdc-idle); stroke-width: 2.45; stroke-linecap: round; stroke-linejoin: round; }
+  .tpost { fill: none; stroke: var(--pdc-idle); stroke-width: 1.68; stroke-linecap: round; }
+  .tdoor { fill: none; stroke: var(--pdc-idle); stroke-width: 1.12; }
   .tknob { fill: var(--pdc-idle); }
   .tsw-g { cursor: pointer; }
-  #g-ups { --u: #43a047; }
-  .ubody { fill: var(--pdc-bg); stroke: var(--u); stroke-width: 1.4; }
+  #g-ups { --u: #659d67; }
+  .ubody { fill: var(--pdc-bg); stroke: var(--u); stroke-width: 0.98; }
   .ufill { fill: var(--u); }
   .utrack { fill: var(--u); opacity: .25; }
   .utxt { fill: var(--u); font-size: 6.5px; font-weight: 700; letter-spacing: .4px; text-anchor: middle; }
   #t-ups { fill: var(--u); }
   #g-ups.low #ups-ico, #g-ups.low #t-ups { animation: pdc-ublink 1s ease-in-out infinite; }
   @keyframes pdc-ublink { 50% { opacity: .2; } }
-  .tsw   { fill: var(--s, transparent); fill-opacity: .25; stroke: var(--s, var(--pdc-idle)); stroke-width: 1.5; }
+  .tsw   { fill: var(--s, transparent); fill-opacity: .25; stroke: var(--s, var(--pdc-idle)); stroke-width: 1.05; }
   .tbolt { fill: var(--s, var(--pdc-idle)); }
   #g-alarm.trig .aico { animation: pdc-trig 1s steps(2, start) infinite; }
   @keyframes pdc-trig { to { opacity: .2; } }
 
-  .flow .pipe { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 2.2; stroke-linejoin: round; opacity: .3; transition: opacity .5s, stroke .5s; }
+  .flow .pipe { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 1.54; stroke-linejoin: round; opacity: .3; transition: opacity .5s, stroke .5s; }
   .flow.on .pipe { opacity: .9; }
-  .flow .dots { fill: none; stroke: var(--c, var(--pdc-idle)); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 0.1 52; opacity: 0; transition: opacity .4s; }
-  .flow.on .dots { opacity: 1; animation: pdc-flow var(--dur, 1.6s) linear infinite; }
-  .flow.rev .dots { animation-direction: reverse; }
+  /* .dots è solo il percorso (invisibile) che i triangolini seguono */
+  .flow .dots { fill: none; stroke: none; }
+  .flow .tri  { fill: var(--c, var(--pdc-idle)); opacity: 0; transition: opacity .4s; }
+  .flow.on .tri { opacity: 1; }
 
-  @keyframes pdc-flow  { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -52.1; } }
   @keyframes pdc-spin  { to { transform: rotate(360deg); } }
-  @keyframes pdc-pulse { 0%, 100% { stroke-width: 2; } 50% { stroke-width: 4; } }
+  @keyframes pdc-pulse { 0%, 100% { stroke-width: 1.4; } 50% { stroke-width: 2.8; } }
 
   /* "Riduci animazioni" del sistema: animazioni ferme, salvo "animazioni_sempre: true" */
   @media (prefers-reduced-motion: reduce) {
-    :host(:not([anim-sempre])) .flow.on .dots,
     :host(:not([anim-sempre])) .run .fan,
     :host(:not([anim-sempre])) .run .imp,
     :host(:not([anim-sempre])) .run .pring,
@@ -1063,7 +1063,7 @@ const PDC_CSS = `
     :host(:not([anim-sempre])) #g-ups.low #ups-ico,
     :host(:not([anim-sempre])) #g-ups.low #t-ups { animation: none; }
     /* testina aperta senza animazione: il pallino ha un anello */
-    :host(:not([anim-sempre])) .sdot.open { animation: none; stroke: var(--primary-text-color, #e1e1e1); stroke-width: 1.6; }
+    :host(:not([anim-sempre])) .sdot.open { animation: none; stroke: var(--primary-text-color, #e1e1e1); stroke-width: 1.12; }
   }
 `;
 
@@ -1570,11 +1570,64 @@ class PdcFlowCard extends HTMLElement {
     g.classList.toggle('rev', !!rev);
     if (color) g.style.setProperty('--c', color);
     else g.style.removeProperty('--c');
-    // pallini distanziati il doppio: il giro dura il doppio, così la velocità resta la stessa
-    const d = (Math.round(dur * 20) / 10).toFixed(1) + 's';
-    if (g._dur !== d) {
-      g.style.setProperty('--dur', d);
-      g._dur = d;
+    this._tris(g, on, Math.round(dur * 20) / 10, rev);
+  }
+
+  // Triangolini che scorrono lungo il percorso del flusso (uno ogni ~52 unità; un tratto di 52 dura "dur" secondi).
+  // Con "riduci animazioni" (senza animazioni_sempre) restano fermi, ma indicano comunque la direzione.
+  _tris(g, on, dur, rev) {
+    const path = g.querySelector('.dots');
+    if (!path) return;
+    const d = path.getAttribute('d') || '';
+    const anim = this.hasAttribute('anim-sempre') || !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const key = on && d ? [d, dur, rev ? 1 : 0, anim ? 1 : 0].join('|') : 'off';
+    if (g._tk === key) return;
+    let tg = g._tg;
+    if (!tg) {
+      tg = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.appendChild(tg);
+      g._tg = tg;
+    }
+    if (key === 'off') {
+      g._tk = key;
+      return; // i triangoli restano dove sono e svaniscono (opacità) senza la classe "on"
+    }
+    let len = 0;
+    try { len = path.getTotalLength(); } catch (e) { len = 0; }
+    if (!(len > 0)) return; // riprova al prossimo aggiornamento
+    g._tk = key;
+    tg.textContent = '';
+    const NS = 'http://www.w3.org/2000/svg';
+    const n = Math.max(1, Math.round(len / 52));
+    const step = len / n;
+    const T = Math.max(0.2, dur * len / 52);
+    const pts = g.classList.contains('thin') ? '2.6,0 -2.2,-2.3 -2.2,2.3' : '3.4,0 -2.8,-3 -2.8,3';
+    for (let i = 0; i < n; i++) {
+      const t = document.createElementNS(NS, 'polygon');
+      t.setAttribute('class', 'tri');
+      t.setAttribute('points', pts);
+      if (anim) {
+        const m = document.createElementNS(NS, 'animateMotion');
+        m.setAttribute('path', d);
+        m.setAttribute('dur', T.toFixed(2) + 's');
+        m.setAttribute('begin', (-(i * T) / n).toFixed(2) + 's');
+        m.setAttribute('repeatCount', 'indefinite');
+        m.setAttribute('calcMode', 'linear');
+        m.setAttribute('rotate', rev ? 'auto-reverse' : 'auto');
+        if (rev) {
+          m.setAttribute('keyPoints', '1;0');
+          m.setAttribute('keyTimes', '0;1');
+        }
+        t.appendChild(m);
+      } else {
+        const at = (i + 0.5) * step;
+        const p = path.getPointAtLength(at);
+        const a = path.getPointAtLength(Math.max(0, at - 0.5));
+        const b = path.getPointAtLength(Math.min(len, at + 0.5));
+        const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI + (rev ? 180 : 0);
+        t.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${deg.toFixed(1)})`);
+      }
+      tg.appendChild(t);
     }
   }
 
@@ -1859,7 +1912,7 @@ class PdcFlowCard extends HTMLElement {
       this._ws = ws;
     }
     // Il "salto" del ritorno sopra la linea dell'accumulo serve solo se l'accumulo c'è
-    const r2b = PDC && ACCU ? PDC_FLOWS.r2b : 'M300 108 H240';
+    const r2b = PDC && ACCU ? PDC_FLOWS.r2b : 'M300 108 H230';
     if (this._r2b !== r2b) {
       this._els['f-r2b'].querySelectorAll('path').forEach((p) => p.setAttribute('d', r2b));
       this._r2b = r2b;
@@ -2080,7 +2133,7 @@ class PdcFlowCard extends HTMLElement {
       const low = up !== null && !ok;
       const g = this._els['g-ups'];
       g.classList.toggle('low', low);
-      const cu = ok ? fixed('ups') || '#43a047' : low ? '#e53935' : '#b0bec5';
+      const cu = ok ? fixed('ups') || '#659d67' : low ? '#c16765' : '#aab3b7';
       g.style.setProperty('--u', cu);
       const lv = up === null ? 0 : Math.max(0, Math.min(100, up));
       this._els['ups-fill'].setAttribute('width', (15 * lv / 100).toFixed(2));
@@ -2107,20 +2160,20 @@ class PdcFlowCard extends HTMLElement {
       const open = ['on', 'open', 'opening', 'closing', 'unlocked', 'unlocking'].includes(gv);
       this._vis(['gate-closed'], !open);
       this._vis(['gate-open'], open);
-      this._color('g-gate', fixed('cancello') || (open ? '#fb8c00' : gs ? '#b0bec5' : null));
+      this._color('g-gate', fixed('cancello') || (open ? '#ca9048' : gs ? '#aab3b7' : null));
       const T = this._t;
       const gTxt = gs ? (open ? (gv === 'opening' ? T.gateOpening : gv === 'closing' ? T.gateClosing : T.gateOpen) : T.gateClosed) : '';
-      this._text('t-gate', [this._nome('cancello'), gTxt].filter(Boolean).join(' '), open ? '#fb8c00' : '');
+      this._text('t-gate', [this._nome('cancello'), gTxt].filter(Boolean).join(' '), open ? '#ca9048' : '');
       const lOn = this._on('cancello_luce') === true;
       this._els['gate-lamp'].classList.toggle('on', lOn);
-      this._els['gate-lamp'].style.setProperty('--l', lOn ? '#ffd54f' : 'var(--pdc-idle)');
+      this._els['gate-lamp'].style.setProperty('--l', lOn ? '#d6be72' : 'var(--pdc-idle)');
       this._vis(['gate-lamp'], has('cancello_luce'));
     }
     if (TETT) {
       for (const [k, id, nk] of [['tettoia_prese', 'tt1', 'tettoia'], ['ingresso_prese', 'tt2', 'ingresso']]) {
         const on = this._on(k) === true;
         const g = this._els[id].querySelector('.tsw-g');
-        if (on) g.style.setProperty('--s', fixed('prese') || '#ffca28');
+        if (on) g.style.setProperty('--s', fixed('prese') || '#d0b45e');
         else g.style.removeProperty('--s');
         this._els[id + '-t'].textContent = this._t.socket(this._nome(nk), on);
       }
@@ -2145,7 +2198,7 @@ class PdcFlowCard extends HTMLElement {
         });
       }
       // verde inserito, grigio chiaro disinserito, arancione in attesa, rosso (lampeggiante) scattato
-      const fb = st.startsWith('armed') ? '#43a047' : st === 'triggered' ? '#e53935' : ['arming', 'pending', 'disarming'].includes(st) ? '#fb8c00' : '#b0bec5';
+      const fb = st.startsWith('armed') ? '#659d67' : st === 'triggered' ? '#c16765' : ['arming', 'pending', 'disarming'].includes(st) ? '#ca9048' : '#aab3b7';
       const cA = pdcCustomColor((c.colori || {}).allarme) || fb;
       this._color('g-alarm', cA);
       this._els['g-alarm'].classList.toggle('trig', st === 'triggered');
@@ -2252,21 +2305,21 @@ class PdcFlowCard extends HTMLElement {
     } = x;
 
     // ---- Pompa di calore ----
-    let mode, modeCol;
-    if (!running) {
-      mode = heat ? this._t.heatPaused : cool ? this._t.coolPaused : this._t.stopped;
-      modeCol = null;
-    } else if (acs) {
-      mode = this._t.hotWater;
-      modeCol = PDC_COL.acs;
-    } else if (cool) {
-      mode = this._t.cooling;
-      modeCol = PDC_COL.cool;
-    } else {
-      mode = this._t.heating;
-      modeCol = PDC_COL.heat;
-    }
+    // Scritta della modalità: riscaldamento o raffrescamento attivi si vedono sempre (anche in pausa o mentre scalda il bollitore);
+    // "Bollitore" quando la pompa scalda solo l'acqua sanitaria; "Ferma" quando non fa niente
+    let modeCol;
+    if (!running) modeCol = null;
+    else if (acs) modeCol = PDC_COL.acs;
+    else if (cool) modeCol = PDC_COL.cool;
+    else modeCol = PDC_COL.heat;
+    let mode, modeTxtCol;
+    if (heat) { mode = this._t.heating; modeTxtCol = PDC_COL.heat; }
+    else if (cool) { mode = this._t.cooling; modeTxtCol = PDC_COL.cool; }
+    else if (running && acs) { mode = this._t.boiler; modeTxtCol = PDC_COL.acs; }
+    else if (running) { mode = this._t.heating; modeTxtCol = PDC_COL.heat; }
+    else { mode = this._t.stopped; modeTxtCol = null; }
     const pdcColor = running ? col('pompa_di_calore', modeCol) : null;
+    const modeColor = running && modeTxtCol ? fixed('pompa_di_calore') || modeTxtCol : '';
     const pdcIcon = fixed('pompa_di_calore') || pdcColor;
 
     const extTemp = tc('esterno', tExt);
@@ -2286,7 +2339,7 @@ class PdcFlowCard extends HTMLElement {
     this._color('g-pdc', pdcIcon);
     this._els['g-pdc'].classList.toggle('run', running);
     this._text('t-pdc-pow', pKw === null ? '—' : pKw < 1 ? f0(pKw * 1000) + ' W' : f1(pKw) + ' kW');
-    this._text('t-pdc-mode', mode, pdcColor || '');
+    this._text('t-pdc-mode', mode, modeColor);
     const pm = running ? (acs ? 'acs' : cool ? 'cool' : 'heat') : heat ? 'heat' : cool ? 'cool' : null;
     for (const k of ['heat', 'cool', 'acs']) {
       this._show('pm-' + k, PDC && pm === k);

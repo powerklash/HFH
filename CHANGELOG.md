@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.39.0
+### Modifiche
+- **Colori più tenui e linee più sottili**: i colori predefiniti hanno circa metà saturazione e tutte le linee del disegno sono più sottili (circa -30%). I colori scelti in `colori:` non cambiano.
+- **Triangolini al posto dei pallini**: nei flussi scorrono piccoli triangoli che puntano nel verso del flusso. Con "riduci animazioni" attivo (e senza `animazioni_sempre: true`) restano fermi ma indicano comunque la direzione.
+- **Temperature di mandata e ritorno sui tubi**: stanno sopra i tubi appena fuori dalla pompa di calore, senza etichetta, invece che sotto la pompa.
+- **Scritta della modalità**: con il riscaldamento attivo mostra sempre "Riscaldamento" (anche in pausa, in grigio, o mentre la pompa scalda il bollitore); lo stesso per "Raffrescamento". Quando la pompa scalda solo l'acqua sanitaria mostra "Bollitore" (prima "Acqua calda"); quando non fa nulla, "Ferma".
+
+*English* — Changed: softer colours and thinner lines (default colours at about half saturation, all lines about 30% thinner; colours set in `colori:` are unchanged). Small triangles instead of dots move along the flows, pointing in the flow direction; with "reduce motion" on (and without `animazioni_sempre: true`) they stay still but still show the direction. The heat pump flow and return temperatures sit above the pipes just outside the heat pump, without labels, instead of below it. Mode label: while heating is on it always shows "Heating" (also when paused, in grey, or while the pump heats the hot water tank), the same for "Cooling"; when the pump only heats domestic hot water it shows "Water heater" (was "Hot water"); when idle, "Stopped".
+
 ## v0.38.0
 ### Novità
 - **Testina aperta nelle stanze** (`aperto:` in ogni voce di `stanze:`): un'entità (`binary_sensor`, `switch`, `input_boolean`, `valve` o `climate`) che dice se la testina del riscaldamento della stanza è aperta. Se è accesa (`on`, `open`, `opening`, `heat`, `heating`) l'acqua scorre e il pallino della stanza **lampeggia**; altrimenti resta fisso. Disponibile anche nell'editor visuale, in ogni "Stanza N" (campo "Aperto (pallino lampeggiante)").

@@ -46,6 +46,8 @@ Le etichette dell'interfaccia di Home Assistant nelle istruzioni vanno date **in
   `pdcLang`). L'editor segue la lingua di Home Assistant: etichette, titoli dei gruppi, aiuti e voci dei menu in italiano nel codice
   e in inglese in `PDC_ED_EN`; ogni nuova etichetta, gruppo o voce di menu va tradotta (lo verifica `npm test`).
 - Conferma delle prese: riquadro dentro la card (`_askConfirm`), mai `window.confirm`. Ogni elemento cliccabile è raggiungibile da tastiera.
+- Flussi: ogni `.flow` ha `.pipe` (linea) e `.dots` (percorso invisibile); `_flow` → `_tris` crea i triangolini (`polygon.tri`) con `animateMotion`
+  (fermi, orientati con `getPointAtLength`, con "riduci animazioni"). I `d` dei percorsi si aggiornano su tutti i `path` del gruppo: i triangoli sono `polygon` apposta.
 - Animazioni: rispettano `prefers-reduced-motion` salvo `animazioni_sempre: true` (attributo `anim-sempre` sull'host).
 
 ## Prove (`dev/`)

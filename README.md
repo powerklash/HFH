@@ -12,7 +12,7 @@ Card per la dashboard di Home Assistant che disegna in modo animato l'energia di
 
 - **Energia:** pannelli fotovoltaici con uno o due inverter, batteria di accumulo, rete elettrica e casa.
   - Ogni punto è collegato direttamente agli altri, per esempio batteria → casa.
-  - Le linee compaiono solo quando ci passa energia. Più potenza passa, più i pallini corrono: pochi watt sono lentissimi.
+  - Le linee compaiono solo quando ci passa energia. Piccoli triangoli scorrono nel verso del flusso: più potenza passa, più corrono (pochi watt sono lentissimi).
   - Nomi e valori sono dentro le icone.
   - Il traliccio si anima quando la casa preleva dalla rete.
   - Dalla casa escono le utenze elettriche che scegli tu. Se nessuna è accesa, il disegno usa tutta la larghezza.
@@ -21,8 +21,9 @@ Card per la dashboard di Home Assistant che disegna in modo animato l'energia di
   - Ai lati dei pannelli ci sono l'ora dell'alba (a sinistra) e del tramonto (a destra), presi dal sole di Home Assistant.
   - Quando il fotovoltaico non produce, il pannello diventa più piccolo, gli inverter spariscono e al posto del sole compare la luna (di notte) o una nuvola (di giorno, con il brutto tempo).
 - **Impianto:**
-  - pompa di calore con potenza, modalità e un'icona della funzione attiva (riscaldamento, raffrescamento, acqua sanitaria);
-  - valvola a 3 vie, bollitore, accumulo e circolatore, con mandata, ritorno e setpoint;
+  - pompa di calore con potenza, modalità e un'icona della funzione attiva (riscaldamento, raffrescamento, acqua sanitaria). La scritta mostra sempre "Riscaldamento" o "Raffrescamento" quando la modalità è attiva (in grigio se la pompa è ferma), "Bollitore" quando la pompa scalda solo l'acqua sanitaria, altrimenti "Ferma";
+  - le temperature di mandata e ritorno stanno sopra i tubi appena fuori dalla pompa di calore;
+  - valvola a 3 vie, bollitore, accumulo e circolatore, con setpoint;
   - pavimento: una colonna a sinistra con le temperature di mandata e ritorno e, se le imposti, l'elenco delle stanze (fino a 10), ognuna con il suo sensore: pallino colorato (lampeggiante se la testina è aperta), nome e valore. Senza stanze resta il riquadro con la serpentina;
   - temperatura e umidità del locale caldaia, sotto l'accumulo.
 - **Acqua sanitaria:**
@@ -212,7 +213,7 @@ temperature:
 | `temperature` | per ogni temperatura `colora: true` e `min` / `max`: scala da celeste a rosso |
 | `soglia_energia` | potenza in kW sopra cui rete e batteria si animano (predefinito 0: qualsiasi valore) |
 | `fv_compatto` | `false` lascia il fotovoltaico grande anche quando non produce (predefinito: si rimpicciolisce) |
-| `animazioni_sempre` | `true` fa muovere flussi, ventole e pompe anche quando il telefono o il PC ha attivo "riduci animazioni" (per esempio "Remove animations" su Android o "Reduce Motion" su iPhone, o certi risparmi energetici); di solito con quell'impostazione la card resta ferma |
+| `animazioni_sempre` | `true` fa muovere flussi, ventole e pompe anche quando il telefono o il PC ha attivo "riduci animazioni" (per esempio "Remove animations" su Android o "Reduce Motion" su iPhone, o certi risparmi energetici); di solito con quell'impostazione la card resta ferma (i triangoli dei flussi restano fermi ma indicano il verso) |
 | `alba_tramonto` | `false` nasconde l'ora di alba e tramonto ai lati dei pannelli (le scritte si cambiano con `nomi: alba` e `nomi: tramonto`) |
 | `batteria_inverti`, `rete_inverti` | `true` se il sensore usa il segno opposto |
 | `batteria_colora` | `true` colora la batteria secondo la carica: rossa quando è scarica, verde brillante quando è carica |
@@ -259,7 +260,7 @@ A Home Assistant dashboard card that draws an animated view of the home's energy
 
 - **Energy:** solar panels with one or two inverters, home battery, grid and house.
   - Every point is linked directly to the others, for example battery → house.
-  - Lines appear only while energy flows through them. The more power flows, the faster the dots move: a few watts are very slow.
+  - Lines appear only while energy flows through them. Small triangles move in the direction of the flow: the more power flows, the faster they move (a few watts are very slow).
   - Names and values are inside the icons.
   - The pylon is animated while the house draws power from the grid.
   - Electrical loads you choose branch out of the house. When none is on, the drawing uses the full width.
@@ -268,8 +269,9 @@ A Home Assistant dashboard card that draws an animated view of the home's energy
   - Next to the panels are the sunrise time (left) and sunset time (right), taken from Home Assistant's sun entity.
   - When the solar panels produce nothing, the panel gets smaller, the inverters are hidden and the sun is replaced by the moon (at night) or a cloud (in the daytime, with bad weather).
 - **Heating system:**
-  - heat pump with power, mode and an icon of the active function (heating, cooling, hot water);
-  - 3-way valve, hot water tank, buffer tank and circulator, with flow, return and setpoints;
+  - heat pump with power, mode and an icon of the active function (heating, cooling, hot water). The label always shows "Heating" or "Cooling" while that mode is on (in grey when the pump is idle), "Water heater" when the pump only heats domestic hot water, otherwise "Stopped";
+  - the flow and return temperatures sit above the pipes just outside the heat pump;
+  - 3-way valve, hot water tank, buffer tank and circulator, with setpoints;
   - underfloor heating: a column on the left with the flow and return temperatures and, if you set them, the list of rooms (up to 10), each with its own sensor: coloured dot (blinking when the actuator is open), name and value. Without rooms the box with the coil is shown;
   - temperature and humidity of the boiler room, below the buffer tank.
 - **Domestic water:**
@@ -400,7 +402,7 @@ temperature:
 | `temperature` | per temperature `colora: true` and `min` / `max`: light blue to red scale |
 | `soglia_energia` | kW above which grid and battery are animated (default 0: any value) |
 | `fv_compatto` | `false` keeps the solar panel full size when it produces nothing (default: it shrinks) |
-| `animazioni_sempre` | `true` keeps flows, fans and pumps moving even when the phone or PC has "reduce motion" turned on (for example "Remove animations" on Android, "Reduce Motion" on iPhone, or some battery savers); by default the card stays still with that setting |
+| `animazioni_sempre` | `true` keeps flows, fans and pumps moving even when the phone or PC has "reduce motion" turned on (for example "Remove animations" on Android, "Reduce Motion" on iPhone, or some battery savers); by default the card stays still with that setting (the flow triangles stay still but still show the direction) |
 | `alba_tramonto` | `false` hides the sunrise and sunset times next to the panels (labels can be changed with `nomi: alba` and `nomi: tramonto`) |
 | `batteria_inverti`, `rete_inverti` | `true` if the sensor uses the opposite sign |
 | `batteria_colora` | `true` colours the battery by charge: red when empty, bright green when full |
