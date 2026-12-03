@@ -23,7 +23,7 @@ Card per la dashboard di Home Assistant che disegna in modo animato l'energia di
 - **Impianto:**
   - pompa di calore con potenza, modalità e un'icona della funzione attiva (riscaldamento, raffrescamento, acqua sanitaria);
   - valvola a 3 vie, bollitore, accumulo e circolatore, con mandata, ritorno e setpoint;
-  - pavimento: una colonna a sinistra con le temperature di mandata e ritorno e, se le imposti, l'elenco delle stanze (fino a 10), ognuna con il suo sensore: pallino colorato, nome e valore. Senza stanze resta il riquadro con la serpentina;
+  - pavimento: una colonna a sinistra con le temperature di mandata e ritorno e, se le imposti, l'elenco delle stanze (fino a 10), ognuna con il suo sensore: pallino colorato (lampeggiante se la testina è aperta), nome e valore. Senza stanze resta il riquadro con la serpentina;
   - temperatura e umidità del locale caldaia, sotto l'accumulo.
 - **Acqua sanitaria:**
   - la linea parte da un piccolo cerchio con la goccia, poi contatore (L/min, litri di oggi, totale e valvola aperta/chiusa, tutto dentro il contatore), puffer, autoclave e rubinetto, centrati sulla stessa linea; la pompa del ricircolo è sotto il bollitore;
@@ -191,11 +191,13 @@ stanze:
     nome: Soggiorno
   - entity: sensor.temperatura_camera
     nome: Camera
+    aperto: binary_sensor.testina_camera   # facoltativo: testina aperta = il pallino lampeggia
 temperature:
   stanze: { colora: true, min: 16, max: 26 }   # colora anche il valore (il pallino è sempre colorato)
 ```
 
 - Senza `nome` si usa il nome dell'entità; i nomi più lunghi di 11 caratteri vengono accorciati con "…".
+- `aperto` (facoltativo) è l'entità della testina del riscaldamento della stanza: `binary_sensor`, `switch`, `input_boolean`, `valve` o `climate`. Se è accesa (`on`, `open`, `opening`, `heat`, `heating`) l'acqua scorre e **il pallino lampeggia**; se è spenta, assente o non disponibile resta fisso. Con "riduci animazioni" attivo (e senza `animazioni_sempre: true`) non lampeggia ma ha un anello chiaro fisso.
 - Il pallino segue la scala di colori da celeste a rosso (predefinita 16–26 °C); il valore si colora solo con `colora: true`. Con `colori: stanze` il colore diventa fisso.
 - Senza stanze il pavimento resta il riquadro con la serpentina; senza pavimento (nessun circolatore, mandata, ritorno o stanza) il gruppo centrale si sposta a sinistra.
 
@@ -268,7 +270,7 @@ A Home Assistant dashboard card that draws an animated view of the home's energy
 - **Heating system:**
   - heat pump with power, mode and an icon of the active function (heating, cooling, hot water);
   - 3-way valve, hot water tank, buffer tank and circulator, with flow, return and setpoints;
-  - underfloor heating: a column on the left with the flow and return temperatures and, if you set them, the list of rooms (up to 10), each with its own sensor: coloured dot, name and value. Without rooms the box with the coil is shown;
+  - underfloor heating: a column on the left with the flow and return temperatures and, if you set them, the list of rooms (up to 10), each with its own sensor: coloured dot (blinking when the actuator is open), name and value. Without rooms the box with the coil is shown;
   - temperature and humidity of the boiler room, below the buffer tank.
 - **Domestic water:**
   - the line starts from a small circle with a water drop, then water meter (L/min, today's litres, total and shut-off valve open/closed, all inside the meter), break tank, booster pump and tap, centred on the same line; the recirculation pump sits below the hot water tank;
@@ -377,11 +379,13 @@ stanze:
     nome: Living room
   - entity: sensor.bedroom_temperature
     nome: Bedroom
+    aperto: binary_sensor.bedroom_actuator   # optional: actuator open = the dot blinks
 temperature:
   stanze: { colora: true, min: 16, max: 26 }   # also colours the value (the dot is always coloured)
 ```
 
 - Without `nome` the entity's name is used; names longer than 11 characters are shortened with "…".
+- `aperto` (optional) is the entity of the room's heating actuator: `binary_sensor`, `switch`, `input_boolean`, `valve` or `climate`. When it is on (`on`, `open`, `opening`, `heat`, `heating`) water is flowing and **the dot blinks**; when it is off, missing or unavailable the dot stays steady. With "reduce motion" on (and without `animazioni_sempre: true`) it does not blink but has a steady light ring.
 - The dot follows the light blue to red scale (default 16–26 °C); the value is coloured only with `colora: true`. `colori: stanze` sets a fixed colour.
 - Without rooms the underfloor heating stays the box with the coil; without underfloor heating (no circulator, flow, return or room) the central group moves left.
 

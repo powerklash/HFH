@@ -61,10 +61,11 @@
  *   stanze:                    # facoltativo: temperature delle stanze, elenco nella colonna del pavimento (fino a 10)
  *     - entity: sensor.temperatura_soggiorno
  *       nome: Soggiorno        # facoltativo (senza: il nome dell'entità)
+ *       aperto: binary_sensor.testina_soggiorno   # facoltativo: testina del riscaldamento aperta (on/open/heating) = il pallino lampeggia
  *     (colore dei valori: temperature: stanze: { colora: true, min: 16, max: 26 }; colore fisso: colori: stanze)
  */
 
-const PDC_VERSION = '0.37.0';
+const PDC_VERSION = '0.38.0';
 
 // Nomi predefiniti dei componenti (sezione "nomi:"), in italiano e in inglese
 const PDC_NOMI_EN = {
@@ -293,10 +294,12 @@ const PDC_DEMO_UTENZE = [
   { entity: 'sensor.pdc_esempio_u_lavatrice', nome: 'Lavatrice', icona: 'mdi:washing-machine' },
 ];
 // Stanze dell'esempio (colonna del pavimento)
-const PDC_DEMO_STANZE = [['Soggiorno', 21.5], ['Cucina', 20.8], ['Camera', 19.6], ['Bagno', 23.1]].map(([nome, t], i) => {
+const PDC_DEMO_STANZE = [['Soggiorno', 21.5, 'on'], ['Cucina', 20.8, 'off'], ['Camera', 19.6, 'on'], ['Bagno', 23.1, 'off']].map(([nome, t, open], i) => {
   const entity = `sensor.pdc_esempio_stanza_${i}`;
+  const aperto = `binary_sensor.pdc_esempio_testina_${i}`;
   PDC_DEMO_STATES[entity] = { entity_id: entity, state: String(t), attributes: { unit_of_measurement: '°C' } };
-  return { entity, nome };
+  PDC_DEMO_STATES[aperto] = { entity_id: aperto, state: open, attributes: {} };
+  return { entity, nome, aperto };
 });
 
 // Utenze elettriche: colori predefiniti, a rotazione
@@ -373,7 +376,7 @@ function pdcStanze(config) {
   return list
     .filter((s) => s && typeof s === 'object' && s.entity)
     .slice(0, PDC_MAX_STANZE)
-    .map((s) => ({ entity: String(s.entity), nome: s.nome !== undefined ? s.nome : s.name }));
+    .map((s) => ({ entity: String(s.entity), nome: s.nome !== undefined ? s.nome : s.name, aperto: s.aperto ? String(s.aperto) : undefined }));
 }
 
 const PDC_COL = {
@@ -931,6 +934,8 @@ const PDC_CSS = `
   .sec  { fill: var(--secondary-text-color); font-size: 10px; font-weight: 600; letter-spacing: 1.4px; }
   .tv   { font-size: 11px; font-weight: 600; fill: var(--primary-text-color); }
   .sdot { fill: var(--pdc-idle); }
+  .sdot.open { animation: pdc-room 1.2s ease-in-out infinite; }
+  @keyframes pdc-room { 50% { opacity: .15; } }
   .c { text-anchor: middle; }
   .e { text-anchor: end; }
 
@@ -1057,6 +1062,8 @@ const PDC_CSS = `
     :host(:not([anim-sempre])) .run .gspark,
     :host(:not([anim-sempre])) #g-ups.low #ups-ico,
     :host(:not([anim-sempre])) #g-ups.low #t-ups { animation: none; }
+    /* testina aperta senza animazione: il pallino ha un anello */
+    :host(:not([anim-sempre])) .sdot.open { animation: none; stroke: var(--primary-text-color, #e1e1e1); stroke-width: 1.6; }
   }
 `;
 
@@ -1080,7 +1087,7 @@ class PdcFlowCard extends HTMLElement {
     this._stanze = pdcStanze(this._config);
     // con una nuova configurazione i litri di oggi vanno ricalcolati
     this._oggi = this._oggiTs = undefined;
-    const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), this._stanze.map((s) => s.entity), 'sun.sun');
+    const ids = Object.values(this._config.entities).flat().concat(this._utenze.map((u) => u.entity), this._stanze.map((s) => s.entity), this._stanze.map((s) => s.aperto), 'sun.sun');
     this._watch = [...new Set(ids.filter(Boolean))];
     this._built = false;
     if (this._rawHass) this.hass = this._rawHass;
@@ -1416,7 +1423,11 @@ class PdcFlowCard extends HTMLElement {
   }
 
   _on(key) {
-    const s = this._st(key);
+    return this._isOn(this._st(key));
+  }
+
+  // true / false / null (assente o non disponibile) dallo stato di un'entità
+  _isOn(s) {
     if (!s) return null;
     const st = String(s.state).toLowerCase();
     if (['unavailable', 'unknown', 'none', ''].includes(st)) return null;
@@ -2348,6 +2359,8 @@ class PdcFlowCard extends HTMLElement {
       const rc = roomFixed || (t === null ? null : tc('stanze', t));
       this._els[`s${i}-d`].style.fill = rc || '';
       this._text(`s${i}-v`, fT(t), colora('stanze') ? rc || '' : '');
+      // testina aperta (l'acqua scorre nel circuito della stanza): il pallino lampeggia
+      this._els[`s${i}-d`].classList.toggle('open', !!s.aperto && this._isOn(this._hass.states[s.aperto]) === true);
     });
   }
 
@@ -2622,8 +2635,12 @@ const PDC_U_SELECTORS = {
 };
 
 // Campi di ogni stanza ("r0_entity", "r0_nome"); dopo l'ultima c'è un gruppo vuoto per aggiungerne una (al massimo PDC_MAX_STANZE)
-const PDC_R_FIELDS = ['entity', 'nome'];
-const PDC_R_SELECTORS = { entity: { entity: { domain: 'sensor' } }, nome: { text: {} } };
+const PDC_R_FIELDS = ['entity', 'nome', 'aperto'];
+const PDC_R_SELECTORS = {
+  entity: { entity: { domain: 'sensor' } },
+  nome: { text: {} },
+  aperto: { entity: { domain: ['binary_sensor', 'switch', 'input_boolean', 'valve', 'climate', 'sensor'] } },
+};
 
 // Le tre parti della card, nello stesso ordine del disegno: [chiave, titolo, icona, campi della sezione, gruppi]
 const PDC_SECTIONS = [
@@ -2787,7 +2804,7 @@ const PDC_ED_EN = {
   generic: {
     nome: 'Name', colore: 'Icon colour', tcolora: 'Colour name, value and icon with the temperature', tmin: 'Light blue up to', tmax: 'Red from',
     u: { entity: 'Entity', nome: 'Name', icona: 'Icon', colore: 'Colour', nascondi: 'Hide when off', soglia: 'On above' },
-    r: { entity: 'Temperature sensor', nome: 'Name' },
+    r: { entity: 'Temperature sensor', nome: 'Name', aperto: 'Open (blinking dot)' },
   },
   help: {
     nome: 'Leave empty to show no text',
@@ -2804,6 +2821,7 @@ const PDC_ED_EN = {
     temperatura_esterna: 'Shown small to the left of the house roof (without the energy section: in the heating system title)',
     fv_previsione: 'For example Forecast.Solar: with 0 W expected it is night (moon), otherwise bad weather (cloud)',
     sentina_energia: 'Without the power sensor, the pump is considered on when this value has just increased',
+    r_aperto: "The room's heating actuator: when it is open (on, open, heating) water flows and the dot blinks",
   },
 };
 
@@ -2828,7 +2846,7 @@ function pdcLabel(sch, lang = 'it') {
   const um = /^u\d+_(\w+)$/.exec(n);
   if (um) return { entity: 'Entità', nome: 'Nome', icona: 'Icona', colore: 'Colore', nascondi: 'Nascondi quando è spenta', soglia: 'Accesa sopra' }[um[1]];
   const rm = /^r\d+_(\w+)$/.exec(n);
-  if (rm) return { entity: 'Sensore di temperatura', nome: 'Nome' }[rm[1]];
+  if (rm) return { entity: 'Sensore di temperatura', nome: 'Nome', aperto: 'Aperto (pallino lampeggiante)' }[rm[1]];
   if (n.startsWith('nome_')) return 'Nome';
   if (n.startsWith('colore_')) return 'Colore icona';
   if (n.startsWith('tcolora_')) return 'Colora nome, valore e icona con la temperatura';
@@ -2861,6 +2879,7 @@ function pdcHelper(sch, lang = 'it') {
   if (n === 'temperatura_esterna') return en ? H.temperatura_esterna : 'Compare piccola a sinistra del tetto della casa (senza la parte energia: nel titolo dell’impianto)';
   if (n === 'fv_previsione') return en ? H.fv_previsione : 'Per esempio Forecast.Solar: con 0 W previsti è notte (luna), altrimenti brutto tempo (nuvola)';
   if (n === 'sentina_energia') return en ? H.sentina_energia : 'Senza il sensore di potenza, la pompa risulta accesa quando questo valore è appena salito';
+  if (/^r\d+_aperto$/.test(n)) return en ? H.r_aperto : 'Testina del riscaldamento della stanza: se è aperta (on, open, heating) l’acqua scorre e il pallino lampeggia';
   return undefined;
 }
 
@@ -2959,6 +2978,7 @@ class PdcFlowCardEditor extends HTMLElement {
       const nome = s.nome !== undefined ? s.nome : s.name;
       if (s.entity) d[`r${i}_entity`] = s.entity;
       if (nome !== undefined && nome !== null) d[`r${i}_nome`] = nome;
+      if (s.aperto) d[`r${i}_aperto`] = s.aperto;
     });
     return d;
   }
@@ -3058,10 +3078,13 @@ class PdcFlowCardEditor extends HTMLElement {
       const s = { ...(oldR[i] && typeof oldR[i] === 'object' ? oldR[i] : {}) };
       delete s.name;
       delete s.nome;
+      delete s.aperto;
       s.entity = e;
       const nome = value[`r${i}_nome`];
       if (!empty(nome)) s.nome = nome;
-      stanze.push({ entity: s.entity, ...(s.nome !== undefined ? { nome: s.nome } : {}) });
+      const aperto = value[`r${i}_aperto`];
+      if (!empty(aperto)) s.aperto = aperto;
+      stanze.push({ entity: s.entity, ...(s.nome !== undefined ? { nome: s.nome } : {}), ...(s.aperto !== undefined ? { aperto: s.aperto } : {}) });
     }
     if (stanze.length) {
       cfg.stanze = stanze;

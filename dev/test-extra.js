@@ -231,6 +231,25 @@ async function rooms({ b, mount, check }) {
   }), { n: 10, boxH: '274', divider: '321', last: 'translate(0 280)' });
   await p.close();
 
+  // testina aperta: il pallino lampeggia solo con l'entità "aperto" accesa (on / open / heating); assente o non disponibile = fermo
+  const openCfg = { ...cfg, stanze: [{ entity: 'sensor.a', aperto: 'binary_sensor.t0' }, { entity: 'sensor.b', aperto: 'valve.t1' }, { entity: 'sensor.c', aperto: 'binary_sensor.t2' }, { entity: 'sensor.a', aperto: 'climate.t3' }, { entity: 'sensor.b' }] };
+  const openSt = { ...states, 'binary_sensor.t0': st('on'), 'valve.t1': st('closed'), 'binary_sensor.t2': st('unavailable'), 'climate.t3': st('heating') };
+  ({ p } = await mount(b, openCfg, openSt));
+  check('stanze: testina aperta', await p.evaluate(() => {
+    const sr = window.card.shadowRoot;
+    const dot = (i) => sr.getElementById('s' + i + '-d');
+    return { open: [0, 1, 2, 3, 4].map((i) => dot(i).classList.contains('open')), anim: getComputedStyle(dot(0)).animationName, still: getComputedStyle(dot(1)).animationName };
+  }), { open: [true, false, false, true, false], anim: 'pdc-room', still: 'none' });
+  // si aggiorna quando la testina si chiude (e si apre quella della stanza "valve")
+  check('stanze: testina cambia', await p.evaluate(() => {
+    const card = window.card;
+    const { states, locale, language } = card._rawHass;
+    card.hass = { states: { ...states, 'binary_sensor.t0': { state: 'off', attributes: {} }, 'valve.t1': { state: 'open', attributes: {} } }, locale, language };
+    const sr = card.shadowRoot;
+    return [0, 1, 2, 3, 4].map((i) => sr.getElementById('s' + i + '-d').classList.contains('open'));
+  }), [false, true, false, true, false]);
+  await p.close();
+
   // toccando una stanza si apre la sua entità
   ({ p } = await mount(b, cfg, states));
   check('stanze: tocco', await p.evaluate(() => {
@@ -246,15 +265,20 @@ async function rooms({ b, mount, check }) {
 async function roomsEditor({ b, mount, check }) {
   const { p } = await mount(b, { entities: {} }, {});
   const r = await p.evaluate(() => {
-    const orig = { type: 'custom:pdc-flow-card', entities: {}, stanze: [{ entity: 'sensor.a', nome: 'Soggiorno' }, { entity: 'sensor.b' }] };
+    const orig = { type: 'custom:pdc-flow-card', entities: {}, stanze: [{ entity: 'sensor.a', nome: 'Soggiorno', aperto: 'binary_sensor.t0' }, { entity: 'sensor.b' }] };
     const form = PdcFlowCardEditor.toForm(orig);
-    const out = PdcFlowCardEditor.fromForm({ ...form, r1_entity: '', r2_entity: 'sensor.c', r2_nome: 'Bagno' }, orig);
+    const out = PdcFlowCardEditor.fromForm({ ...form, r1_entity: '', r2_entity: 'sensor.c', r2_nome: 'Bagno', r2_aperto: 'switch.t2' }, orig);
+    const cleared = PdcFlowCardEditor.fromForm({ ...form, r0_aperto: '' }, orig);
     const schema = pdcEditorSchema(orig);
     const names = JSON.stringify(schema).match(/"r\d+_\w+"/g);
-    return { form: [form.r0_entity, form.r0_nome, form.r1_entity], out: out.stanze, names };
+    return { form: [form.r0_entity, form.r0_nome, form.r0_aperto, form.r1_entity], out: out.stanze, cleared: cleared.stanze[0], names,
+      label: [pdcLabel({ name: 'r0_aperto' }, 'it'), pdcLabel({ name: 'r0_aperto' }, 'en')] };
   });
-  check('editor: stanze', r, { form: ['sensor.a', 'Soggiorno', 'sensor.b'], out: [{ entity: 'sensor.a', nome: 'Soggiorno' }, { entity: 'sensor.c', nome: 'Bagno' }],
-    names: ['"r0_entity"', '"r0_nome"', '"r1_entity"', '"r1_nome"', '"r2_entity"'] });
+  check('editor: stanze', r, { form: ['sensor.a', 'Soggiorno', 'binary_sensor.t0', 'sensor.b'],
+    out: [{ entity: 'sensor.a', nome: 'Soggiorno', aperto: 'binary_sensor.t0' }, { entity: 'sensor.c', nome: 'Bagno', aperto: 'switch.t2' }],
+    cleared: { entity: 'sensor.a', nome: 'Soggiorno' },
+    names: ['"r0_entity"', '"r0_nome"', '"r0_aperto"', '"r1_entity"', '"r1_nome"', '"r1_aperto"', '"r2_entity"'],
+    label: ['Aperto (pallino lampeggiante)', 'Open (blinking dot)'] });
   await p.close();
 }
 

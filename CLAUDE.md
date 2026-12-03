@@ -27,7 +27,8 @@ Le etichette dell'interfaccia di Home Assistant nelle istruzioni vanno date **in
   del gruppo centrale; `PDC_FLOOR` (misure della colonna del pavimento: righe, altezze, fondo). Gruppi del markup: `g-col` (colonna del
   pavimento, scende/sale con `floorTop`), `g-stanze` (righe delle stanze, create da `_buildStanze` come `_buildUtenze`) e `g-mid`
   (pompa di calore, valvola, accumulo, locale: scorre di -132 senza colonna). `_updateLayout` calcola `floorTop/floorBottom`, `heatBottom`
-  e lo spostamento della sezione acqua (`wUp`). Le stanze (`stanze:`, max `PDC_MAX_STANZE` = 10) si leggono con `pdcStanze(config)`.
+  e lo spostamento della sezione acqua (`wUp`). Le stanze (`stanze:`, max `PDC_MAX_STANZE` = 10) si leggono con `pdcStanze(config)` (`entity`, `nome`, `aperto`:
+  con `aperto` acceso, valutato da `_isOn`, il pallino `.sdot` prende la classe `open` e lampeggia; con "riduci animazioni" ha un anello).
 - Markup: `PDC_SVG_ENERGY` (sezione energia, `sv-e`) e `PDC_SVG` (impianto e acqua, `sv-m` / `sv-w`); stile in `PDC_CSS`.
 - `_update` è diviso in `_updateLayout`, `_updateEnergy`, `_updateHeating`, `_updateWater`. `set hass` ridisegna solo se cambia
   un'entità usata (o dopo 60 s). Ogni memoria sul DOM va azzerata in `_build`.
@@ -39,7 +40,7 @@ Le etichette dell'interfaccia di Home Assistant nelle istruzioni vanno date **in
 - Editor visuale: `PDC_FIELD_SELECTORS`, `PDC_GROUPS` (gruppi espandibili), `PDC_SECTIONS`, `PDC_LABELS`, `PDC_OPT_KEYS`,
   `class PdcFlowCardEditor` con `toForm` / `fromForm`. Una nuova entità va aggiunta a: commento in testa, `PDC_CAMPI`, gruppo, README (IT + EN).
   Un'opzione (non entità): anche `PDC_CONFIG_ORDER`, `PDC_OPT_KEYS`, selettore ed etichetta.
-  Le liste dinamiche (utenze `g_u{i}`, stanze `g_r{i}` con `r{i}_entity` / `r{i}_nome`) si costruiscono in `pdcEditorSchema` e si
+  Le liste dinamiche (utenze `g_u{i}`, stanze `g_r{i}` con `r{i}_entity` / `r{i}_nome` / `r{i}_aperto`) si costruiscono in `pdcEditorSchema` e si
   convertono in `toForm` / `fromForm`; la chiave dello schema nell'editor include il numero di righe.
 - Lingue: i testi della card sono in `PDC_TXT` e i nomi predefiniti in `PDC_NOMI` / `PDC_NOMI_EN` (lingua da `lingua:` o da Home Assistant,
   `pdcLang`). L'editor segue la lingua di Home Assistant: etichette, titoli dei gruppi, aiuti e voci dei menu in italiano nel codice

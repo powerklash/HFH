@@ -10,8 +10,13 @@ const ent = {
   sentina_potenza: 'sensor.sent_w', sentina_energia: 'sensor.sent_kwh', sentina_stato: 'switch.sent',
 };
 const ROOMS = [['Soggiorno', 21.5], ['Cucina', 20.8], ['Camera', 19.6], ['Bagno', 23.1], ['Studio', 20.2], ['Cameretta', 19.9], ['Lavanderia', 18.4], ['Corridoio', 20.0]];
-const stanze = ROOMS.map(([nome], i) => ({ entity: `sensor.r${i}`, nome }));
-const roomStates = () => Object.fromEntries(ROOMS.map(([, t], i) => [`sensor.r${i}`, { state: String(t), attributes: { unit_of_measurement: '°C' } }]));
+// testine aperte (il pallino lampeggia): Soggiorno, Camera, Bagno e Cameretta
+const OPEN = new Set([0, 2, 3, 5]);
+const stanze = ROOMS.map(([nome], i) => ({ entity: `sensor.r${i}`, nome, aperto: `binary_sensor.t${i}` }));
+const roomStates = () => Object.fromEntries(ROOMS.flatMap(([, t], i) => [
+  [`sensor.r${i}`, { state: String(t), attributes: { unit_of_measurement: '°C' } }],
+  [`binary_sensor.t${i}`, { state: OPEN.has(i) ? 'on' : 'off', attributes: {} }],
+]));
 const SUNA = { next_rising: '2026-11-12T06:18:06+00:00', next_setting: '2026-11-12T16:03:43+00:00' };
 const nomi = { rete: '', stop: 'Acqua', puffer: '800L' };
 const base = (o = {}) => ({ 'sensor.ups': S_(100, '%'), 'binary_sensor.gws': S_('on'), 'sensor.ext': S_(9.4, '°C'), 'sensor.p_risc': S_(0, 'kW'), 'sensor.p_tank': S_(0, 'kW'), 'sensor.p_raffr': S_(0, 'kW'),
@@ -50,8 +55,9 @@ const scen = {
 };
 // pavimento: il caso più alto (10 stanze con le temperature di mandata e ritorno), senza stanze (serpentina) e senza pavimento
 const ROOMS10 = ROOMS.concat([['Ripostiglio', 17.9], ['Ingresso', 19.2]]);
-const stanze10 = ROOMS10.map(([nome], i) => ({ entity: `sensor.r${i}`, nome }));
+const stanze10 = ROOMS10.map(([nome], i) => ({ entity: `sensor.r${i}`, nome, aperto: `binary_sensor.t${i}` }));
 const room10St = Object.fromEntries(ROOMS10.map(([, t], i) => [`sensor.r${i}`, S_(t, '°C')]));
+for (let i = 8; i < 10; i++) room10St[`binary_sensor.t${i}`] = S_(i === 9 ? 'on' : 'off');
 const floorSt = { 'sensor.fm': S_(33.5, '°C'), 'sensor.fr': S_(29, '°C') };
 const entFloor = { ...ent, pavimento_mandata: 'sensor.fm', pavimento_ritorno: 'sensor.fr' };
 const entNoFloor = { ...ent };

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.38.0
+### Novità
+- **Testina aperta nelle stanze** (`aperto:` in ogni voce di `stanze:`): un'entità (`binary_sensor`, `switch`, `input_boolean`, `valve` o `climate`) che dice se la testina del riscaldamento della stanza è aperta. Se è accesa (`on`, `open`, `opening`, `heat`, `heating`) l'acqua scorre e il pallino della stanza **lampeggia**; altrimenti resta fisso. Disponibile anche nell'editor visuale, in ogni "Stanza N" (campo "Aperto (pallino lampeggiante)").
+### Modifiche
+- Con "riduci animazioni" attivo (e senza `animazioni_sempre: true`) il pallino non lampeggia ma ha un anello chiaro fisso.
+
+*English* — New: open actuator per room (`aperto:` in each `stanze:` entry): an entity (`binary_sensor`, `switch`, `input_boolean`, `valve` or `climate`) telling whether the room's heating actuator is open; when on (`on`, `open`, `opening`, `heat`, `heating`) water is flowing and the room's dot **blinks**, otherwise it stays steady; also in the visual editor ("Open (blinking dot)" in each "Room N"). Changed: with "reduce motion" on (and without `animazioni_sempre: true`) the dot does not blink but has a steady light ring.
+
 ## v0.37.0
 ### Novità
 - **Temperature delle stanze nel pavimento** (`stanze:`, fino a 10): il pavimento diventa una colonna a sinistra con l'elenco delle stanze, ognuna da un sensore di temperatura (`entity`, `nome`). Ogni riga ha un pallino colorato dalla temperatura, il nome e il valore; toccandola si apre l'entità. Colori con `temperature: stanze: { colora: true, min, max }` (scala predefinita 16–26 °C) e `colori: stanze`. Nell'editor visuale: gruppi "Stanza N" / "Aggiungi stanza" e "Stanze (colori delle temperature)".
